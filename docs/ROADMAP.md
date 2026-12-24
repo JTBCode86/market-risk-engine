@@ -1,0 +1,91 @@
+﻿# Roadmap e progresso
+
+Documento de referência para retomar o trabalho: o que cada fase entrega, o que já foi feito e onde está o código.
+Atualizar os checkboxes a cada issue concluída. Issues: https://github.com/JTBCode86/market-risk-engine/issues
+
+Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api-java/` (API), `ui/` (Streamlit), `infra/` (LocalStack/Terraform).
+
+---
+
+## Fase 0 - Fundação
+**Objetivo:** base técnica para as demais fases.
+**Entregáveis:** monorepo, lint/testes/CI, modelo de dados da carteira, ambiente local com containers, esqueletos Java/Python/UI.
+- [x] #1 Estrutura do repo e pacote Python (engine-python/pyproject.toml, src layout)
+- [x] #2 Lint, formatação e testes (ruff, pytest) - 4 testes passando
+- [ ] #3 CI com GitHub Actions (.github/workflows/ci.yml escrito; aguardando 1a execução no GitHub)
+- [x] #4 Modelo de dados da carteira com validação (engine-python/src/market_risk_engine/portfolio.py; exemplo em tests/sample_portfolio.csv)
+- [ ] #5 Esqueleto Streamlit (ui/app.py escrito; não executado)
+- [x] #6 README
+- [ ] #7 docker-compose (escrito, sintaxe validada; subida pendente: Docker daemon desligado)
+- [ ] #8 Scaffold API Java (api-java/ escrito, Java 21; build não validado: JDK local é 8)
+- [ ] #9 Serviço FastAPI (/health, /portfolio/validate testados) e proxy Java (/api/portfolio/validate, não testado)
+- [ ] #10 Terraform para LocalStack (infra/localstack/main.tf escrito; terraform não instalado)
+**Pronto quando:** `docker compose up` sobe o ambiente, CI verde, `/health` responde nos dois serviços e uma carteira CSV de exemplo é validada.
+
+## Fase 1 - Ações e FIIs
+**Objetivo:** primeiro VaR de ponta a ponta com ativos lineares.
+**Entregáveis:** coleta de preços (yfinance/brapi), retornos, VaR histórico e paramétrico (95%/99%, 1 e 10 dias), covariância, VaR da carteira, endpoint de cálculo.
+- [ ] #11 Coleta de preços históricos
+- [ ] #12 Retornos e dados faltantes
+- [ ] #13 VaR histórico
+- [ ] #14 VaR paramétrico
+- [ ] #15 Covariância e VaR da carteira
+- [ ] #16 Endpoint de cálculo e testes
+**Pronto quando:** carteira de ações/FIIs retorna VaR em R$ e %, validado contra cálculo independente em testes.
+
+## Fase 2 - Renda Fixa
+**Objetivo:** risco de taxa de juros.
+**Entregáveis:** curvas DI/pré/IPCA, precificação por fluxo de caixa (pré, pós, IPCA), DV01 e duration, choques paralelos e não paralelos, VaR de renda fixa.
+- [ ] #17 Curvas DI, pré e IPCA
+- [ ] #18 Precificação por fluxo de caixa
+- [ ] #19 DV01 e duration
+- [ ] #20 Choques na curva e VaR
+- [ ] #21 Testes e validação
+**Pronto quando:** títulos públicos e CDB/LCI/LCA são marcados a mercado e entram no VaR da carteira.
+
+## Fase 3 - Crédito Privado
+**Objetivo:** debêntures, CRI e CRA.
+**Entregáveis:** modelo de dados, spread de crédito como fator de risco, marcação a mercado (ANBIMA ou premissas configuráveis), VaR de crédito.
+- [ ] #22 Modelo de dados
+- [ ] #23 Spread de crédito como fator
+- [ ] #24 Marcação a mercado
+- [ ] #25 VaR de crédito privado e testes
+**Pronto quando:** crédito privado entra no VaR consolidado com premissas documentadas.
+
+## Fase 4 - Opções
+**Objetivo:** risco não linear.
+**Entregáveis:** Black-Scholes e binomial, gregas, reavaliação completa (full revaluation), VaR Monte Carlo.
+- [ ] #26 Precificação
+- [ ] #27 Gregas
+- [ ] #28 Full revaluation
+- [ ] #29 VaR Monte Carlo e testes
+**Pronto quando:** opções entram no VaR com full revaluation e comparação contra delta-normal.
+
+## Fase 5 - Consolidação
+**Objetivo:** visão de risco completa da carteira.
+**Entregáveis:** VaR por classe, VaR marginal e componente, CVaR/ES, backtesting (Kupiec), stress tests.
+- [ ] #30 VaR por classe
+- [ ] #31 VaR marginal e componente
+- [ ] #32 CVaR / Expected Shortfall
+- [ ] #33 Backtesting (Kupiec)
+- [ ] #34 Stress tests e cenários
+
+## Fase 6 - Refino
+**Entregáveis:** relatórios PDF/Excel, cache de dados de mercado, CI/CD e deploy.
+- [ ] #35 Relatórios PDF e Excel
+- [ ] #36 Cache de dados
+- [ ] #37 CI/CD e deploy
+
+## Fase 7 - Limites e Monitoramento
+**Entregáveis:** limites de VaR, alertas de consumo, dashboard.
+- [ ] #38 Cadastro de limites
+- [ ] #39 Alertas de consumo
+- [ ] #40 Dashboard de monitoramento
+
+---
+
+## Registro de decisões
+- Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
+- Repositório privado `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
+- Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
+

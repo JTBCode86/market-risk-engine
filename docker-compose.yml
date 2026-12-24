@@ -19,6 +19,29 @@ services:
     volumes:
       - pg-data:/var/lib/postgresql/data
 
+  engine:
+    build: ./engine-python
+    ports:
+      - "8000:8000"
+
+  api:
+    build: ./api-java
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - engine
+
+  ui:
+    build: ./ui
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - engine
+
 volumes:
   localstack-data:
   pg-data:
