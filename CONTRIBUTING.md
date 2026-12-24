@@ -1,0 +1,23 @@
+# Contribuindo
+
+## Fluxo de trabalho
+A branch `main` é protegida. Nenhuma alteração vai direto para ela.
+
+1. Todo trabalho parte de uma issue (milestone = fase).
+2. Crie uma branch a partir da `main` atualizada: `feat/<fase>-<descricao>`, `fix/<descricao>`, `docs/<descricao>` ou `chore/<descricao>`.
+3. Commits pequenos e descritivos.
+4. Abra um Pull Request usando o template, com `Closes #<issue>`.
+5. O PR só pode ser mergeado com os checks `python` e `java` verdes, branch atualizada com a `main` e conversas resolvidas.
+6. Merge por **squash** (histórico linear). A branch é apagada automaticamente.
+7. Atualize `docs/ROADMAP.md` no próprio PR.
+
+## Regras ativas na `main`
+- PR obrigatório, sem push direto (vale também para administradores).
+- Checks obrigatórios: `python`, `java`.
+- Sem force push e sem exclusão da branch.
+- Histórico linear e conversas resolvidas.
+
+## Ambiente local
+- `docker compose up -d --build` sobe todos os serviços.
+- Python: `cd engine-python && pip install -e ".[dev]" && ruff check . && pytest`
+- Java: build e testes rodam no `api-java/Dockerfile` ou com JDK 21 (`mvn verify`).
