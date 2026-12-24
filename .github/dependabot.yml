@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /engine-python
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /ui
+    schedule:
+      interval: weekly
+  - package-ecosystem: maven
+    directory: /api-java
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /engine-python
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /api-java
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /ui
+    schedule:
+      interval: weekly
