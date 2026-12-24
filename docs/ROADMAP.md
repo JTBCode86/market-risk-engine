@@ -14,12 +14,12 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #2 Lint, formatação e testes (ruff, pytest) - 4 testes passando
 - [ ] #3 CI com GitHub Actions (.github/workflows/ci.yml escrito; aguardando 1a execução no GitHub)
 - [x] #4 Modelo de dados da carteira com validação (engine-python/src/market_risk_engine/portfolio.py; exemplo em tests/sample_portfolio.csv)
-- [ ] #5 Esqueleto Streamlit (ui/app.py escrito; não executado)
+- [x] #5 Esqueleto Streamlit (ui/app.py; sobe em container, HTTP 200)
 - [x] #6 README
-- [ ] #7 docker-compose (escrito, sintaxe validada; subida pendente: Docker daemon desligado)
+- [x] #7 docker-compose (localstack, postgres, engine, api, ui sobem com `docker compose up -d --build`)
 - [ ] #8 Scaffold API Java (api-java/ escrito, Java 21; build não validado: JDK local é 8)
-- [ ] #9 Serviço FastAPI (/health, /portfolio/validate testados) e proxy Java (/api/portfolio/validate, não testado)
-- [ ] #10 Terraform para LocalStack (infra/localstack/main.tf escrito; terraform não instalado)
+- [x] #9 Serviço FastAPI + proxy Java: POST :8080/api/portfolio/validate -> engine, validado (200 e 422)
+- [x] #10 Terraform para LocalStack (infra/localstack/main.tf; apply criou 2 buckets S3, 2 filas SQS e 1 secret; rodado via container hashicorp/terraform com --network container:<localstack>)
 **Pronto quando:** `docker compose up` sobe o ambiente, CI verde, `/health` responde nos dois serviços e uma carteira CSV de exemplo é validada.
 
 ## Fase 1 - Ações e FIIs
@@ -99,4 +99,5 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
 - Repositório privado `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
+
 
