@@ -12,7 +12,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** monorepo, lint/testes/CI, modelo de dados da carteira, ambiente local com containers, esqueletos Java/Python/UI.
 - [x] #1 Estrutura do repo e pacote Python (engine-python/pyproject.toml, src layout)
 - [x] #2 Lint, formatação e testes (ruff, pytest) - 4 testes passando
-- [ ] #3 CI com GitHub Actions (.github/workflows/ci.yml escrito; aguardando 1a execução no GitHub)
+- [x] #3 CI com GitHub Actions (.github/workflows/ci.yml; jobs python e java verdes)
 - [x] #4 Modelo de dados da carteira com validação (engine-python/src/market_risk_engine/portfolio.py; exemplo em tests/sample_portfolio.csv)
 - [x] #5 Esqueleto Streamlit (ui/app.py; sobe em container, HTTP 200)
 - [x] #6 README
@@ -99,5 +99,6 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
 - Repositório privado `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
+
 
 
