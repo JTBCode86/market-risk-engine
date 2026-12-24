@@ -22,7 +22,8 @@ Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 - Fase 4: Opções
 - Fase 5: Consolidação (VaR por classe, backtesting, stress)
 - Fase 6: Refino
-- Fase 7: Limites e Monitoramento`n- Fase 8: Frontend (etapa final)
+- Fase 7: Limites e Monitoramento
+- Fase 8: Frontend (etapa final)
 
 Acompanhamento no GitHub Projects e Milestones.
 
