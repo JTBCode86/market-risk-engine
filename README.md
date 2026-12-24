@@ -1,4 +1,4 @@
-# market-risk-engine
+﻿# market-risk-engine
 
 Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com Ações, FIIs, Opções, CRI, CRA, Debêntures e Renda Fixa.
 
@@ -22,6 +22,7 @@ Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 - Fase 4: Opções
 - Fase 5: Consolidação (VaR por classe, backtesting, stress)
 - Fase 6: Refino
-- Fase 7: Limites e Monitoramento
+- Fase 7: Limites e Monitoramento`n- Fase 8: Frontend (etapa final)
 
 Acompanhamento no GitHub Projects e Milestones.
+

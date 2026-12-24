@@ -82,6 +82,17 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [ ] #39 Alertas de consumo
 - [ ] #40 Dashboard de monitoramento
 
+## Fase 8 - Frontend (etapa final)
+**Objetivo:** interface final para o usuário, consumindo a API Java. Hoje existe só um esqueleto Streamlit em `ui/` (Fase 0, #5) para validar o fluxo.
+**Entregáveis:** stack definida, upload da carteira, dashboard de VaR, gráficos, tela de limites e alertas, autenticação, testes e deploy.
+- [ ] #41 Definir stack (Streamlit evoluído ou React/TypeScript) e design
+- [ ] #42 Upload e visualização da carteira
+- [ ] #43 Dashboard de VaR (total, por classe, marginal, componente)
+- [ ] #44 Gráficos: retornos, CVaR, stress, backtesting
+- [ ] #45 Tela de limites e alertas
+- [ ] #46 Autenticação e integração com a API Java
+- [ ] #47 Testes de interface e deploy
+
 ---
 
 ## Registro de decisões
