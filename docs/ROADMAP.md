@@ -38,7 +38,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** curvas DI/pré/IPCA, precificação por fluxo de caixa (pré, pós, IPCA), DV01 e duration, choques paralelos e não paralelos, VaR de renda fixa.
 - [x] #17 Curvas DI, pré e IPCA (curves.py: flat forward 252, sem extrapolar; curve_data.py: arquivo diário TaxaSwap da B3, com cache fora do Git; pré só até a última LTN)
 - [x] #18 Precificação por fluxo de caixa (bonds.py: títulos públicos, conferidos com preços do Tesouro Direto; deposits.py: CDB, LCI e LCA sem risco de crédito; business_days.py; index_data.py: IPCA, Selic e Focus)
-- [ ] #19 DV01 e duration
+- [x] #19 DV01 e duration (rate_risk.py: Macaulay, modificada e DV01 pela taxa do título; DV01 pelas curvas; taxa implícita no preço)
 - [ ] #20 Choques na curva e VaR
 - [ ] #21 Testes e validação
 **Pronto quando:** títulos públicos e CDB/LCI/LCA são marcados a mercado e entram no VaR da carteira.
