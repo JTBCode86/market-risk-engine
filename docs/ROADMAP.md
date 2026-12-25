@@ -55,7 +55,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 4 - Opções
 **Objetivo:** risco não linear.
 **Entregáveis:** Black-Scholes e binomial, gregas, reavaliação completa (full revaluation), VaR Monte Carlo.
-- [ ] #26 Precificação
+- [x] #26 Precificação (options.py: Black-Scholes, árvore binomial para exercício americano e volatilidade implícita; ainda fora do VaR)
 - [ ] #27 Gregas
 - [ ] #28 Full revaluation
 - [ ] #29 VaR Monte Carlo e testes

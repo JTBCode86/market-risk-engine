@@ -74,6 +74,15 @@ As duas partes são somadas, e todos os spreads pioram juntos: é uma escolha co
 
 Limites: **o risco de calote do emissor não está no VaR**, e carência, resgate antecipado e amortização irregular não são tratados.
 
+## Opções
+
+O cálculo de preço está pronto, mas **as opções ainda não entram no VaR**. Na carteira, uma opção usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
+
+- `AMERICAN`: pode ser exercida até o vencimento. É o padrão das calls;
+- `EUROPEAN`: só no vencimento. É o padrão das puts.
+
+Esses padrões seguem o mais comum no mercado brasileiro, mas há exceções: confira a série na sua corretora. A volatilidade é calculada a partir do `price` da própria opção. O modelo não prevê dividendos: supõe que o strike é ajustado quando a empresa paga proventos.
+
 ## Roadmap
 
 - Fase 0: Fundação
