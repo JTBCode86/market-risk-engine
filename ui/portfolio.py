@@ -1,12 +1,10 @@
-"""Tabelas e grafico da carteira, a partir das posicoes devolvidas pela API."""
+"""Tabelas da carteira, a partir das posicoes devolvidas pela API."""
 
-import altair as alt
 import pandas as pd
 from pandas.io.formats.style import Styler
 
 from formatting import CLASSES, brl, number, percent
 
-LONG_COLOR, TEXT_COLOR = "#338ced", "#808080"
 COLUMNS = {
     "asset_type": "Classe",
     "ticker": "Ativo",
@@ -61,23 +59,3 @@ def class_table(items: list[dict]) -> pd.DataFrame:
     table["classe"] = table["asset_type"].map(CLASSES)
     table["valor"] = table["market_value"].map(brl)
     return table.sort_values("market_value", ascending=False, ignore_index=True)
-
-
-def class_chart(table: pd.DataFrame) -> alt.LayerChart:
-    base = alt.Chart(table).encode(
-        y=alt.Y("classe:N", sort=None, title=None, axis=alt.Axis(ticks=False, domain=False)),
-        tooltip=[alt.Tooltip("classe:N", title="Classe"), alt.Tooltip("valor:N", title="Valor")],
-    )
-    largest = table["market_value"].abs().max()
-    low = min(table["market_value"].min(), 0)
-    # folga a direita para o valor escrito ao lado da barra
-    domain = [low, max(table["market_value"].max(), 0) + 0.3 * largest]
-    x = alt.X("market_value:Q", axis=None, scale=alt.Scale(domain=domain, nice=False))
-    bars = base.mark_bar(height=18, cornerRadiusEnd=4, color=LONG_COLOR).encode(x=x)
-    # o texto de uma classe negativa parte do zero, para nao cair sobre a barra
-    labels = (
-        base.transform_calculate(fim="max(datum.market_value, 0)")
-        .mark_text(align="left", dx=8, color=TEXT_COLOR, size=13)
-        .encode(x=alt.X("fim:Q", axis=None, scale=alt.Scale(domain=domain, nice=False)), text="valor:N")
-    )
-    return (bars + labels).properties(height=alt.Step(34))

@@ -2,8 +2,9 @@ from pathlib import Path
 
 import streamlit as st
 
+from charts import value_bars
 from formatting import number
-from portfolio import class_chart, class_table, positions_table
+from portfolio import class_table, positions_table
 
 EXAMPLE = Path(__file__).parents[1] / "carteira_demo.csv"
 
@@ -30,7 +31,8 @@ def show(summary: dict) -> None:
     bought.metric("Comprado (R$)", number(summary["market_value"] - sold))
     short.metric("Vendido (R$)", number(sold))
     st.subheader("Valor por classe")
-    st.altair_chart(class_chart(class_table(items)), width="stretch")
+    table = class_table(items)
+    st.altair_chart(value_bars(table, "classe", "market_value", "valor", "Classe"), width="stretch")
     st.subheader(f"Posições ({summary['positions']})")
     narrow = {name: st.column_config.Column(width="small") for name in ("Taxa", "Spread")}
     st.dataframe(

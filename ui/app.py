@@ -72,13 +72,14 @@ def calculate(payload: dict, name: str) -> None:
     st.session_state["report"] = report
     if report["limits"]["recorded"]:
         st.session_state["history_of"] = name
-    st.success("VaR calculado. Veja o consumo na tela **Limites**.")
+    st.success("VaR calculado. Veja as telas **VaR** e **Limites**.")
 
 
 st.set_page_config(page_title="Market Risk Engine", layout="wide")
 page = st.navigation(
     [
         st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
+        st.Page("views/var.py", title="VaR", icon=":material/trending_down:"),
         st.Page("views/limites.py", title="Limites", icon=":material/speed:"),
     ]
 )

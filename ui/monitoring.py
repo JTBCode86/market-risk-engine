@@ -3,13 +3,12 @@
 import altair as alt
 import pandas as pd
 
-from formatting import CLASSES, brl, percent
+from formatting import CLASSES, METHODS, brl, percent
 
 TIMEZONE = "America/Sao_Paulo"
 STATUSES = {"OK": "✓ Dentro", "WARNING": "▲ Atenção", "BREACHED": "✕ Estourado"}
 STATUS_COLORS = {"OK": "#0aac23", "WARNING": "#fbb315", "BREACHED": "#dc3c3d"}
 SCOPES = {"PORTFOLIO": "Carteira"} | CLASSES
-METHODS = {"historical": "histórico", "parametric": "paramétrico", "monte_carlo": "Monte Carlo"}
 # acima disso a barra para de crescer, para um limite estourado nao esmagar os outros
 MAX_BAR = 1.5
 VAR_COLOR, LIMIT_COLOR = "#338ced", "#808080"
@@ -29,9 +28,14 @@ def usage_table(items: list[dict]) -> pd.DataFrame:
 def _name(item: dict) -> str:
     days = item["horizon_days"]
     return (
-        f"{SCOPES[item['scope']]}, {METHODS[item['method']]}, "
+        f"{SCOPES[item['scope']]}, {_method(item['method'])}, "
         f"{item['confidence'] * 100:.0f}%, {days} {'dia' if days == 1 else 'dias'}"
     )
+
+
+def _method(method: str) -> str:
+    """No meio da frase, so Monte Carlo, que e um nome, fica com maiuscula."""
+    return METHODS[method] if method == "monte_carlo" else METHODS[method].lower()
 
 
 def history_table(items: list[dict]) -> pd.DataFrame:
