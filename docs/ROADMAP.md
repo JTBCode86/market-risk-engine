@@ -87,7 +87,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** stack definida, upload da carteira, dashboard de VaR, gráficos, tela de limites e alertas, autenticação, testes e deploy.
 - [x] #41 Definir stack (Streamlit evoluído ou React/TypeScript) e design: Streamlit
 - [x] #42 Upload e visualização da carteira (valor por classe e tabela de posições)
-- [ ] #43 Dashboard de VaR (total, por classe, marginal, componente)
+- [x] #43 Dashboard de VaR (total, por classe, marginal, componente)
 - [ ] #44 Gráficos: retornos, CVaR, stress, backtesting
 - [ ] #45 Tela de limites e alertas
 - [ ] #46 Autenticação e integração com a API Java

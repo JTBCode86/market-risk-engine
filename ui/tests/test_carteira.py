@@ -2,8 +2,9 @@ import pytest
 import requests
 from conftest import UI, limit_item, position, run
 
+from charts import value_bars
 from formatting import brl, percent
-from portfolio import class_chart, class_table, positions_table
+from portfolio import class_table, positions_table
 
 REPORT = {"limits": {"status": "OK", "items": [limit_item()], "recorded": True}}
 
@@ -50,7 +51,8 @@ def test_classes_are_added_up_and_sold_options_do_not_break_the_chart():
     table = class_table(items)
     assert table["classe"].tolist() == ["Ações", "Opções"]
     assert table["valor"].tolist() == ["R$ 300,00", "-R$ 500,00"]
-    assert class_chart(table).to_dict()["layer"][0]["encoding"]["x"]["scale"]["domain"][0] == -500
+    chart = value_bars(table, "classe", "market_value", "valor", "Classe").to_dict()
+    assert chart["layer"][0]["encoding"]["x"]["scale"]["domain"][0] == -500
 
 
 def test_without_a_file_explains_the_format(api):

@@ -37,6 +37,7 @@ Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentT
 Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para começar, baixe a carteira de exemplo na própria tela.
 
 - **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
+- **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
 - **Limites:** consumo de cada limite e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
 
 O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.

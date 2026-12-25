@@ -9,6 +9,7 @@ CLASSES = {
     "DEBENTURE": "Debêntures",
     "RENDA_FIXA": "Renda fixa",
 }
+METHODS = {"historical": "Histórico", "parametric": "Paramétrico", "monte_carlo": "Monte Carlo"}
 
 
 def number(value: float, decimals: int = 2) -> str:
