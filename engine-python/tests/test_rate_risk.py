@@ -64,7 +64,7 @@ def test_implied_rate_errors_are_clear():
     with pytest.raises(ValueError, match="exige o VNA"):
         implied_rate(NTN_B, DAY, 4000)
     with pytest.raises(ValueError, match="vencido"):
-        implied_rate(Bond(BondType.LTN, DAY), DAY, 900)
+        implied_rate(Bond(BondType.LTN, date(2026, 7, 1)), DAY, 900)
 
 
 @pytest.mark.parametrize(("bond", "rate", "vna"), [(LTN, 0.135, None), (NTN_B, 0.073, 4800.0)])

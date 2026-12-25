@@ -119,7 +119,7 @@ def test_cache_avoids_new_download_and_keeps_values(tmp_path):
 def test_gives_up_after_lookback(tmp_path):
     with pytest.raises(CurveSourceError, match="sem curvas"):
         B3CurveProvider(tmp_path, FakeB3()).get_curves(WEDNESDAY)
-    assert list(tmp_path.iterdir()) == []
+    assert list(tmp_path.glob("*.csv")) == []
 
 
 @pytest.mark.parametrize(
@@ -148,3 +148,36 @@ def test_network_failure_is_reported(tmp_path, monkeypatch, error):
     monkeypatch.setattr("market_risk_engine.curve_data.urlopen", fail)
     with pytest.raises(CurveSourceError, match="falha ao baixar"):
         B3CurveProvider(tmp_path).get_curves(WEDNESDAY)
+
+
+def test_history_skips_days_without_trading(tmp_path):
+    monday, wednesday = date(2026, 12, 21), WEDNESDAY
+    b3 = FakeB3(monday, wednesday)
+    provider = B3CurveProvider(tmp_path, b3, pause=0)
+    history = provider.get_history(date(2026, 12, 19), date(2026, 12, 27))
+    assert [c.ref_date for c in history] == [monday, wednesday]
+    # nao pede fim de semana nem Natal
+    assert sorted(b3.requested) == [date(2026, 12, d) for d in (21, 22, 23, 24)]
+
+
+def test_history_refuses_large_downloads_unless_asked(tmp_path):
+    b3 = FakeB3(*(date(2020, 6, d) for d in (1, 2, 3, 4)))
+    provider = B3CurveProvider(tmp_path, b3, pause=0)
+    period = date(2020, 6, 1), date(2020, 6, 5)
+    with pytest.raises(CurveSourceError, match="faltam 5 dias.*python -m"):
+        provider.get_history(*period, max_downloads=4)
+    assert b3.requested == []
+    assert len(provider.get_history(*period, max_downloads=None)) == 4
+    # depois da carga nao pede mais nada, nem o dia antigo sem arquivo (5/6)
+    assert len(provider.get_history(*period, max_downloads=0)) == 4
+    assert len(b3.requested) == 5
+
+
+def test_recent_day_without_file_is_asked_again(tmp_path):
+    today = date.today()
+    b3 = FakeB3()
+    provider = B3CurveProvider(tmp_path, b3)
+    for _ in range(2):
+        with pytest.raises(CurveSourceError):
+            provider.get_curves(today)
+    assert b3.requested.count(max(b3.requested)) == 2

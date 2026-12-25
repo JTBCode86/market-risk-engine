@@ -117,7 +117,7 @@ def test_ignores_column_order_and_extra_tickers(returns, method):
 
 @pytest.mark.parametrize("method", METHODS)
 def test_rejects_unsupported_assets(returns, method):
-    with pytest.raises(ValueError, match="PETRK400 .OPCAO.*NTNB2035 .RENDA_FIXA."):
+    with pytest.raises(ValueError, match="PETRK400 .OPCAO.*CRA001 .CRA."):
         method(Portfolio.from_csv(SAMPLE), returns)
 
 

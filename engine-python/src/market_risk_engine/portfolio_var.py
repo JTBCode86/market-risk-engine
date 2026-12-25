@@ -1,4 +1,4 @@
-"""Covariancia e VaR de uma carteira de ativos lineares (acoes e FIIs).
+"""Covariancia e VaR de uma carteira de acoes, FIIs e renda fixa.
 
 Segue as convencoes de `var.py`. O percentual e calculado sobre a exposicao bruta (soma dos
 valores absolutos por ticker), que e igual ao valor de mercado quando so ha posicoes compradas.
@@ -12,24 +12,34 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from market_risk_engine.portfolio import AssetType, Portfolio
+from market_risk_engine.portfolio import AssetType, Portfolio, Position
 from market_risk_engine.var import VarResult, historical_var
 
-LINEAR_TYPES = {AssetType.ACAO, AssetType.FII}
+SUPPORTED_TYPES = {AssetType.ACAO, AssetType.FII, AssetType.RENDA_FIXA}
+
+
+def exposure_key(position: Position) -> str:
+    """Ticker ou, na renda fixa, ticker com vencimento e taxa: ha CDBs com o mesmo ticker."""
+    if position.asset_type != AssetType.RENDA_FIXA:
+        return position.ticker
+    parts = (position.ticker, position.maturity, position.index, position.rate)
+    return " ".join(str(part) for part in parts if part is not None)
 
 
 def exposures(portfolio: Portfolio) -> pd.Series:
-    """Exposicao em R$ por ticker; soma posicoes repetidas e mantem o sinal das vendidas."""
+    """Exposicao em R$ por ativo (`exposure_key`); soma posicoes repetidas e mantem o sinal das vendidas."""
     unsupported = [
         f"{p.ticker} ({p.asset_type.value})"
         for p in portfolio.positions
-        if p.asset_type not in LINEAR_TYPES
+        if p.asset_type not in SUPPORTED_TYPES
     ]
     if unsupported:
-        raise ValueError(f"VaR disponivel apenas para ACAO e FII: {', '.join(unsupported)}")
+        accepted = "ACAO, FII e RENDA_FIXA"
+        raise ValueError(f"VaR disponivel apenas para {accepted}: {', '.join(unsupported)}")
     totals: dict[str, float] = {}
     for p in portfolio.positions:
-        totals[p.ticker] = totals.get(p.ticker, 0.0) + p.market_value
+        key = exposure_key(p)
+        totals[key] = totals.get(key, 0.0) + p.market_value
     result = pd.Series(totals, dtype=float)
     if not result.any():
         raise ValueError("carteira sem exposicao")
