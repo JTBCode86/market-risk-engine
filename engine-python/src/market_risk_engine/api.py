@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from market_risk_engine import __version__
+from market_risk_engine.backtest import BacktestReport, compute_backtest
 from market_risk_engine.curve_data import CurveSourceError, default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
@@ -19,9 +21,12 @@ from market_risk_engine.market_data import (
     PriceRouter,
     PriceSourceError,
 )
+from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
+
+Report = TypeVar("Report", VarReport, BacktestReport)
 
 app = FastAPI(title="market-risk-engine", version=__version__)
 
@@ -64,21 +69,44 @@ def validate_portfolio(payload: CsvPayload) -> dict[str, float | int]:
     return {"positions": len(portfolio.positions), "market_value": portfolio.market_value}
 
 
-@app.post("/portfolio/var")
-def portfolio_var(
+def get_sources(
     payload: VarPayload,
     online: Annotated[PriceProvider | None, Depends(get_price_provider)],
     curves: Annotated[TreasuryCurveProvider, Depends(get_curve_provider)],
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
     cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
+) -> MarketSources:
+    try:
+        csv = CsvPriceProvider(StringIO(payload.prices_csv)) if payload.prices_csv else None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return MarketSources(PriceRouter(csv, online), curves, indexes, cvm)
+
+
+@app.post("/portfolio/var")
+def portfolio_var(
+    payload: VarPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> VarReport:
+    return _compute(compute_var_report, payload, sources)
+
+
+@app.post("/portfolio/backtest")
+def portfolio_backtest(
+    payload: VarPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> BacktestReport:
+    return _compute(compute_backtest, payload, sources)
+
+
+def _compute(
+    calculate: Callable[[Portfolio, MarketSources, date], Report],
+    payload: VarPayload,
+    sources: MarketSources,
+) -> Report:
     portfolio = _parse(payload)
     # ate ontem: o preco de hoje ainda pode nao ser o de fechamento
     end = datetime.now(UTC).date() - timedelta(days=1)
     try:
-        csv = CsvPriceProvider(StringIO(payload.prices_csv)) if payload.prices_csv else None
-        provider = PriceRouter(csv, online)
-        return compute_var_report(portfolio, provider, end, curves, indexes, cvm)
+        return calculate(portfolio, sources, end)
     except (PriceSourceError, CurveSourceError, IndexSourceError, CvmSourceError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:

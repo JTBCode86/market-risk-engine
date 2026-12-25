@@ -28,7 +28,7 @@ Cada ticker usa a primeira fonte disponível, todas gratuitas:
 
 1. **Seu arquivo CSV**, enviado no campo `prices_csv` junto com a carteira: coluna `date` (AAAA-MM-DD) e uma coluna por ticker, com pelo menos 101 dias do último ano.
 2. **Preços fictícios**, para os tickers `DEMO3`, `DEMO4`, `DEMO11` e outros com `DEMO` e até dois números. Servem para aulas e demonstrações.
-3. **[EODHD](https://eodhd.com/pricing)**, com a sua própria chave: copie `.env.example` para `.env`, preencha `EODHD_API_KEY` e recrie os containers. O plano gratuito dá 20 consultas por dia, e cada ticker gasta uma por dia.
+3. **[EODHD](https://eodhd.com/pricing)**, com a sua própria chave: copie `.env.example` para `.env`, preencha `EODHD_API_KEY` e recrie os containers. O plano gratuito dá 20 consultas por dia, e cada ticker gasta uma por dia (duas, se o VaR for calculado antes do backtest, que pede um período maior).
 
 **Limite de uso da EODHD:** a chave é pessoal, e os dados e resultados obtidos com ela [não podem ser mostrados a outras pessoas](https://eodhd.com/help/personal-use). Não publique o serviço com uma chave configurada. Para mostrar o projeto, use os tickers `DEMO`.
 
@@ -138,6 +138,21 @@ A lista `contributions` do `POST /portfolio/var` mostra quais posições pesam n
 - `marginal`: quanto o VaR muda, em R$, para cada R$ 1 a mais comprado naquela posição. Vale para mudanças pequenas.
 
 O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um ano tem poucos dias muito ruins para dividir o risco por posição com confiança. No Monte Carlo, a divisão é uma estimativa: em um teste com muita proteção entre as posições, o erro típico chegou a 3% do VaR.
+
+## Backtesting
+
+`POST /api/portfolio/backtest` recebe o mesmo corpo do VaR e mostra se o limite calculado teria funcionado. A carteira de hoje é aplicada aos dias passados: em cada dia, o VaR de 1 dia usa só os 250 dias anteriores, e a perda do dia é comparada com ele.
+
+- `results`: quantas vezes a perda passou do VaR (`exceptions`), quantas eram esperadas (`expected`) e o teste de Kupiec.
+- `kupiec.assessment`: `compatible`, `underestimates_risk` (exceções demais) ou `overestimates_risk` (exceções de menos), com 5% de significância.
+- `exceptions`: o dia, a perda e o VaR de cada exceção.
+
+Limites:
+
+- São necessários cerca de dois anos de preços. Com menos, metade dos dias vai para o cálculo do VaR e metade para o teste, com mínimo de 200 dias.
+- `compatible` não prova que o VaR está certo. A 99%, em 250 dias, qualquer quantidade de 1 a 6 exceções é aceita.
+- O teste só conta as exceções. Não vê o tamanho da perda nem se elas aconteceram em dias seguidos.
+- O risco de spread do crédito privado e o Monte Carlo ficam de fora.
 
 ## Roadmap
 
