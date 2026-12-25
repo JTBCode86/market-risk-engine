@@ -4,7 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from market_risk_engine.market_data import CachedPriceProvider, CsvPriceProvider
+from market_risk_engine.market_data import (
+    CachedPriceProvider,
+    CsvPriceProvider,
+    YahooPriceProvider,
+)
 from market_risk_engine.returns import clean_prices, compute_returns
 
 
@@ -21,14 +25,42 @@ def test_log_and_simple_returns():
         compute_returns(p, "x")
 
 
-def test_clean_fills_short_gaps_and_drops_long_ones():
+def test_clean_fills_short_gaps_and_keeps_long_ones_as_nan():
     p = _prices()
     p.iloc[5, 0] = np.nan
     p.iloc[10:15, 1] = np.nan
     cleaned = clean_prices(p, max_gap=3)
     assert cleaned.loc[p.index[5], "AAA"] == p.iloc[4, 0]
-    assert p.index[14] not in cleaned.index
-    assert cleaned.notna().all().all()
+    assert cleaned["BBB"].iloc[10:15].isna().all()
+    assert cleaned.drop(index=p.index[10:15]).notna().all().all()
+
+
+@pytest.mark.parametrize("method", ["log", "simple"])
+def test_long_gap_does_not_accumulate_into_next_return(method):
+    idx = pd.bdate_range("2026-01-01", periods=40)
+    growth = 1.01 ** np.arange(40)
+    p = pd.DataFrame({"AAA": 10 * growth, "BBB": 5 * growth}, index=idx)
+    p.iloc[10:15, 1] = np.nan
+    rets = compute_returns(clean_prices(p, max_gap=3), method)
+    daily = np.log(1.01) if method == "log" else 0.01
+    np.testing.assert_allclose(rets.to_numpy(), daily)
+    assert rets.index.equals(idx[1:10].append(idx[16:]))
+
+
+def test_clean_gap_limit_is_inclusive():
+    p = _prices()
+    p.iloc[5:8, 0] = np.nan
+    p.iloc[20:24, 0] = np.nan
+    cleaned = clean_prices(p, max_gap=3)["AAA"]
+    assert (cleaned.iloc[5:8] == p.iloc[4, 0]).all()
+    assert cleaned.iloc[20:24].isna().all()
+
+
+def test_clean_min_obs_ignores_dates_in_long_gaps():
+    p = _prices(32)
+    p.iloc[10:15, 1] = np.nan
+    with pytest.raises(ValueError, match="27 observacoes"):
+        clean_prices(p, min_obs=30)
 
 
 def test_clean_rejects_nonpositive_and_short_history():
@@ -60,3 +92,36 @@ def test_csv_and_cached_provider(tmp_path):
     b = cached.get_prices(["AAA", "BBB"], date(2026, 1, 1), date(2026, 3, 1))
     assert len(calls) == 1
     pd.testing.assert_frame_equal(a, b, check_freq=False, check_names=False)
+
+
+def test_yahoo_and_csv_include_end_date(monkeypatch, tmp_path):
+    full = _prices()
+    start, end = full.index[2].date(), full.index[10].date()
+
+    def fake_download(symbols, start, end, **kwargs):
+        # yfinance trata `end` como exclusivo
+        px = full[(full.index >= pd.Timestamp(start)) & (full.index < pd.Timestamp(end))]
+        px = px.rename(columns=lambda c: c + ".SA")[symbols]
+        return pd.concat({"Close": px}, axis=1)
+
+    monkeypatch.setattr("yfinance.download", fake_download)
+    csv = tmp_path / "px.csv"
+    full.rename_axis("date").to_csv(csv)
+
+    yahoo = YahooPriceProvider().get_prices(["AAA", "BBB"], start, end)
+    from_csv = CsvPriceProvider(csv).get_prices(["AAA", "BBB"], start, end)
+    assert yahoo.index[-1] == pd.Timestamp(end)
+    pd.testing.assert_frame_equal(yahoo, from_csv, check_freq=False, check_names=False)
+
+
+def test_cache_ignores_files_from_exclusive_end_version(tmp_path):
+    start, end = date(2026, 1, 1), date(2026, 1, 5)
+    old = tmp_path / f"AAA_{start}_{end}.csv"
+    old.write_text("date,AAA\n2026-01-02,1.0\n")
+
+    class Inner:
+        def get_prices(self, tickers, start, end):
+            return _prices().loc[pd.Timestamp(start) : pd.Timestamp(end), tickers]
+
+    out = CachedPriceProvider(Inner(), tmp_path).get_prices(["AAA"], start, end)
+    assert out.index[-1] == pd.Timestamp(end)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Protocol
 
@@ -11,7 +11,10 @@ B3_SUFFIX = ".SA"
 
 class PriceProvider(Protocol):
     def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
-        """Retorna precos de fechamento ajustados: index = data, colunas = ticker."""
+        """Precos de fechamento ajustados de `start` a `end`, ambos inclusive.
+
+        Index = data, colunas = ticker.
+        """
         ...
 
 
@@ -23,7 +26,12 @@ class YahooPriceProvider:
 
         symbols = [t if t.endswith(B3_SUFFIX) else t + B3_SUFFIX for t in tickers]
         raw = yf.download(
-            symbols, start=start, end=end, auto_adjust=True, progress=False, group_by="column"
+            symbols,
+            start=start,
+            end=end + timedelta(days=1),  # yfinance exclui a data final
+            auto_adjust=True,
+            progress=False,
+            group_by="column",
         )
         if raw.empty:
             raise ValueError("nenhum preco retornado pelo provedor")
@@ -57,7 +65,8 @@ class CachedPriceProvider:
         self._dir.mkdir(parents=True, exist_ok=True)
 
     def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
-        key = f"{'-'.join(sorted(tickers))}_{start}_{end}.csv"
+        # "incl": data final inclusa; nao reutiliza arquivos antigos, gravados sem ela
+        key = f"{'-'.join(sorted(tickers))}_{start}_{end}_incl.csv"
         path = self._dir / key
         if path.exists():
             return pd.read_csv(path, parse_dates=["date"], index_col="date")[tickers]
