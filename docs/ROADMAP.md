@@ -37,7 +37,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Objetivo:** risco de taxa de juros.
 **Entregáveis:** curvas DI/pré/IPCA, precificação por fluxo de caixa (pré, pós, IPCA), DV01 e duration, choques paralelos e não paralelos, VaR de renda fixa.
 - [x] #17 Curvas DI, pré e IPCA (curves.py: flat forward 252, sem extrapolar; curve_data.py: arquivo diário TaxaSwap da B3, com cache fora do Git; pré só até a última LTN)
-- [ ] #18 Precificação por fluxo de caixa
+- [ ] #18 Precificação por fluxo de caixa (títulos públicos feitos: bonds.py, business_days.py e index_data.py, conferidos com preços do Tesouro Direto; falta CDB, LCI e LCA)
 - [ ] #19 DV01 e duration
 - [ ] #20 Choques na curva e VaR
 - [ ] #21 Testes e validação
