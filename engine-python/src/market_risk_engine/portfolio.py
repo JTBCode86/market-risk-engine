@@ -54,6 +54,8 @@ class Position(BaseModel):
     option_type: OptionKind | None = None
     underlying: str | None = None
     exercise_style: ExerciseStyle | None = None
+    # preco do ativo no momento de `price`; sem ele, vale o ultimo fechamento
+    underlying_price: float | None = Field(default=None, gt=0)
     # credito privado: saldo devedor atualizado por titulo, sem os juros do periodo corrente
     nominal: float | None = Field(default=None, gt=0)
     coupon_months: int | None = None

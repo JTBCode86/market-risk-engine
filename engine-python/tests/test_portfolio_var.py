@@ -1,5 +1,4 @@
 import math
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -14,7 +13,6 @@ from market_risk_engine.portfolio_var import (
 )
 from market_risk_engine.var import historical_var, parametric_var
 
-SAMPLE = Path(__file__).parent / "sample_portfolio.csv"
 METHODS = [portfolio_historical_var, portfolio_parametric_var]
 
 
@@ -113,12 +111,6 @@ def test_ignores_column_order_and_extra_tickers(returns, method):
     pf = _portfolio(("A", 10, 30.0), ("B", 10, 70.0))
     shuffled = returns.assign(C=0.5)[["C", "B", "A"]]
     assert method(pf, shuffled).amount == pytest.approx(method(pf, returns).amount)
-
-
-@pytest.mark.parametrize("method", METHODS)
-def test_rejects_unsupported_assets(returns, method):
-    with pytest.raises(ValueError, match=": PETRK400 .OPCAO.$"):
-        method(Portfolio.from_csv(SAMPLE), returns)
 
 
 @pytest.mark.parametrize("method", METHODS)

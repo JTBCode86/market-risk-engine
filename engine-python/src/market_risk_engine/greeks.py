@@ -14,10 +14,12 @@ import numpy as np
 
 from market_risk_engine.curves import DAYS_PER_YEAR, Curve
 from market_risk_engine.options import (
+    MIN_VOL,
     Option,
     implied_volatility,
     option_from_position,
     option_price,
+    worth_only_exercise,
 )
 from market_risk_engine.portfolio import Position
 
@@ -63,7 +65,8 @@ class OptionItem:
     underlying_price: float
     price: float
     rate: float
-    implied_vol: float
+    implied_vol: float | None
+    """Vazia se o preco e so o ganho de exercer agora: varias volatilidades serviriam."""
     greeks: Greeks
     """Da posicao inteira; posicao vendida (quantidade negativa) inverte os sinais."""
 
@@ -91,10 +94,24 @@ def option_greeks(option: Option, spot: float, rate: float, vol: float, years: f
     )
 
 
-def position_greeks(position: Position, spot: float, curve: Curve) -> OptionItem:
-    """Gregas da posicao na data da curva, com a volatilidade tirada do preco da opcao.
+@dataclass(frozen=True)
+class MarkedOption:
+    """Opcao com os fatores que explicam o seu preco na data da curva."""
 
-    `spot` e `position.price` precisam ser do mesmo dia.
+    option: Option
+    spot: float
+    rate: float
+    vol: float
+    years: float
+    unit_greeks: Greeks
+    item: OptionItem
+
+
+def mark_option(position: Position, spot: float, curve: Curve) -> MarkedOption:
+    """Tira a volatilidade do preco da opcao e calcula as gregas na data da curva.
+
+    `spot` e `position.price` precisam ser do mesmo momento. Se o preco e so o ganho de exercer
+    agora, usa a volatilidade minima: a opcao se comporta como ja exercida.
     """
     option = option_from_position(position)
     try:
@@ -102,17 +119,21 @@ def position_greeks(position: Position, spot: float, curve: Curve) -> OptionItem
         if years == 0:
             raise ValueError("vence na data do calculo; as gregas nao se aplicam")
         rate = curve.rate(round(years * DAYS_PER_YEAR))
-        vol = implied_volatility(option, position.price, spot, rate, years)
+        implied = None
+        if not worth_only_exercise(option, position.price, spot):
+            implied = implied_volatility(option, position.price, spot, rate, years)
+        vol = implied or MIN_VOL
         greeks = option_greeks(option, spot, rate, vol, years)
     except ValueError as exc:
         raise ValueError(f"{position.ticker}: {exc}") from exc
-    return OptionItem(
+    item = OptionItem(
         ticker=position.ticker,
         underlying=position.underlying,
         maturity=position.maturity,
         underlying_price=spot,
         price=position.price,
         rate=rate,
-        implied_vol=vol,
+        implied_vol=implied,
         greeks=greeks.scaled(position.quantity),
     )
+    return MarkedOption(option, spot, rate, vol, years, greeks, item)
