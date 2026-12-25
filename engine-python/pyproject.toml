@@ -15,6 +15,9 @@ dev = ["pytest", "ruff", "httpx"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+market_risk_engine = ["data/*.csv"]
+
 [tool.ruff]
 line-length = 100
 
