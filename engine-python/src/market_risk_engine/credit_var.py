@@ -107,7 +107,14 @@ def mark_holding(
 
 
 def spread_var(holdings: Sequence[MarkedHolding], confidence: float, horizon_days: int) -> float:
-    """VaR de spread em R$: soma das perdas dos papeis, cada uma com z desvios padrao.
+    """VaR de spread em R$: soma das perdas dos papeis."""
+    return float(sum(spread_by_paper(holdings, confidence, horizon_days).values()))
+
+
+def spread_by_paper(
+    holdings: Sequence[MarkedHolding], confidence: float, horizon_days: int
+) -> dict[str, float]:
+    """Perda de cada papel (`key`) em R$, com z desvios padrao.
 
     Compra e venda do mesmo papel se compensam; entre papeis diferentes, nao.
     """
@@ -115,5 +122,5 @@ def spread_var(holdings: Sequence[MarkedHolding], confidence: float, horizon_day
     for h in holdings:
         daily = h.item.spread_dv01 / BASIS_POINT * h.item.spread_daily_vol
         totals[h.key] = totals.get(h.key, 0.0) + daily
-    daily_loss = sum(abs(value) for value in totals.values())
-    return float(norm.ppf(confidence)) * daily_loss * math.sqrt(horizon_days)
+    scale = float(norm.ppf(confidence)) * math.sqrt(horizon_days)
+    return {key: abs(value) * scale for key, value in totals.items()}
