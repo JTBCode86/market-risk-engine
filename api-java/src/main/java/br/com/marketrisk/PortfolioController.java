@@ -1,5 +1,7 @@
 package br.com.marketrisk;
 
+import br.com.marketrisk.limit.LimitMonitor;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
@@ -34,15 +36,18 @@ public class PortfolioController {
     private final RestClient engine;
     /** Limite de resposta maior: menos a validacao, todos os calculos buscam dados em fontes externas. */
     private final RestClient varEngine;
+    private final LimitMonitor limits;
 
     public PortfolioController(
             @Value("${engine.url}") String engineUrl,
             @Value("${engine.connect-timeout}") Duration connectTimeout,
             @Value("${engine.read-timeout}") Duration readTimeout,
-            @Value("${engine.var-read-timeout}") Duration varReadTimeout) {
+            @Value("${engine.var-read-timeout}") Duration varReadTimeout,
+            LimitMonitor limits) {
         var http = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
         this.engine = client(http, engineUrl, readTimeout);
         this.varEngine = client(http, engineUrl, varReadTimeout);
+        this.limits = limits;
     }
 
     private static RestClient client(HttpClient http, String engineUrl, Duration readTimeout) {
@@ -56,9 +61,21 @@ public class PortfolioController {
         return call(engine, "/portfolio/validate", payload);
     }
 
+    /** O resultado do engine, mais a comparacao com os limites gravados. */
     @PostMapping("/var")
     public ResponseEntity<byte[]> valueAtRisk(@RequestBody Map<String, String> payload) {
-        return call(varEngine, "/portfolio/var", payload);
+        ResponseEntity<byte[]> report = call(varEngine, "/portfolio/var", payload);
+        if (!report.getStatusCode().is2xxSuccessful()) {
+            return report;
+        }
+        try {
+            return ResponseEntity.status(report.getStatusCode())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(limits.addTo(report.getBody() == null ? new byte[0] : report.getBody()));
+        } catch (IOException e) {
+            log.error("Resposta invalida do engine", e);
+            return error(HttpStatus.BAD_GATEWAY, "resposta invalida do servico de calculo");
+        }
     }
 
     @PostMapping("/backtest")

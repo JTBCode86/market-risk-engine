@@ -210,7 +210,24 @@ Invoke-RestMethod http://localhost:8080/api/limits -Method Post -ContentType app
 - `method`, `confidence` e `horizon_days`: os mesmos valores do resultado do VaR. Só pode haver um limite para cada combinação.
 - `warning_pct`: a partir de que parte do limite pedir atenção; 0.8 se não for informado.
 
-Os limites valem para qualquer carteira enviada, porque a API ainda não guarda carteiras. Por enquanto, eles só são gravados: a comparação com o VaR vem na #39.
+Os limites valem para qualquer carteira enviada, porque a API ainda não guarda carteiras.
+
+### Alertas de consumo
+
+Cada resposta de `POST /api/portfolio/var` traz o campo `limits`, com um item por limite. `usage` é o VaR dividido pelo limite (0.77 = 77%):
+
+| `status` | Significado |
+|---|---|
+| `OK` | consumo abaixo de `warning_pct` |
+| `WARNING` | chegou a `warning_pct`, mas ainda cabe no limite |
+| `BREACHED` | o VaR passou do limite |
+
+O `status` geral, em `limits.status`, é o pior de todos. Ele também pode ser:
+
+- `NO_LIMITS`: nenhum limite cadastrado;
+- `UNAVAILABLE`: não foi possível comparar, por exemplo com o banco fora do ar. O VaR vem normalmente, mas **os limites não foram verificados**.
+
+O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa classe, o consumo é zero. O alerta só aparece na resposta da API: não há envio de e-mail, e os relatórios em PDF e Excel não o mostram.
 
 ## Relatórios em PDF e Excel
 
