@@ -65,7 +65,7 @@ def test_cash_flows_include_coupons_after_ref_date_only():
 
 def test_matured_bond_is_rejected():
     with pytest.raises(ValueError, match="vencido"):
-        price_from_rate(Bond(LTN, DAY), DAY, 0.13)
+        price_from_rate(Bond(LTN, date(2026, 7, 1)), DAY, 0.13)
 
 
 @pytest.mark.parametrize("vna", [None, 0, -1, float("nan")])
@@ -122,3 +122,8 @@ def test_each_cash_flow_uses_the_rate_of_its_own_term():
 def test_curves_require_vna_for_indexed_bonds():
     with pytest.raises(ValueError, match="exige o VNA"):
         price_from_curves(Bond(LFT, date(2031, 3, 1)), _flat_curves())
+
+
+def test_maturity_must_be_a_treasury_date():
+    with pytest.raises(ValueError, match="dia 1 ou 15"):
+        Bond(LTN, date(2028, 1, 31))

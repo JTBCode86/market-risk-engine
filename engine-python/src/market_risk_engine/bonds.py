@@ -39,6 +39,10 @@ class Bond:
     kind: BondType
     maturity: date
 
+    def __post_init__(self) -> None:
+        if self.maturity.day not in (1, 15):
+            raise ValueError(f"titulo publico vence no dia 1 ou 15, e nao em {self.maturity}")
+
     def cash_flows(self, ref_date: date) -> list[tuple[date, float]]:
         """Pagamentos depois de `ref_date`, por unidade de valor nominal."""
         if self.maturity <= ref_date:

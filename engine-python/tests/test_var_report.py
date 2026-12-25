@@ -96,7 +96,7 @@ def test_invalid_csv_and_unsupported_assets_do_not_query_prices(provider):
     assert bad.status_code == 422 and "linha 2" in bad.json()["detail"][0]
     unsupported = _post(SAMPLE.read_text())
     assert unsupported.status_code == 422
-    assert "NTNB2035 (RENDA_FIXA)" in unsupported.json()["detail"]
+    assert "PETRK400 (OPCAO)" in unsupported.json()["detail"]
     assert provider.call is None
 
 

@@ -21,6 +21,10 @@ services:
 
   engine:
     build: ./engine-python
+    environment:
+      MRE_CACHE_DIR: /cache
+    volumes:
+      - engine-cache:/cache
     ports:
       - "8000:8000"
 
@@ -43,5 +47,6 @@ services:
       - engine
 
 volumes:
+  engine-cache:
   localstack-data:
   pg-data:

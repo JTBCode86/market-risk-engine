@@ -13,6 +13,23 @@ Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com A�
 
 Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 
+## VaR de renda fixa
+
+O cálculo usa um ano de curvas de juros da B3, que ficam em cache fora do Git. Antes do primeiro cálculo, faça a carga (alguns minutos, porque a B3 limita os downloads):
+
+```
+docker compose exec engine python -m market_risk_engine.curve_data
+```
+
+Depois, `POST /portfolio/var` baixa sozinho os dias novos. Na carteira, use `asset_type` = `RENDA_FIXA`:
+
+| Título | Início do `ticker` | `price` | `rate` e `index` |
+|---|---|---|---|
+| Títulos públicos | `LTN`, `NTNF`, `NTNB`, `NTNBP` (principal), `LFT` | preço de mercado | não usados |
+| CDB, LCI e LCA | `CDB`, `LCI`, `LCA` | valor atualizado (na curva) | `0.13` e `PRE`; `1.10` e `CDI` (110% do CDI); `0.02` e `CDI+`; `0.06` e `IPCA` |
+
+Os dados da B3 são para uso pessoal: não os redistribua.
+
 ## Roadmap
 
 - Fase 0: Fundação
