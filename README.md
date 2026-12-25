@@ -76,12 +76,20 @@ Limites: **o risco de calote do emissor não está no VaR**, e carência, resgat
 
 ## Opções
 
-O cálculo de preço está pronto, mas **as opções ainda não entram no VaR**. Na carteira, uma opção usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
+Os cálculos de preço e das gregas estão prontos, mas **as opções ainda não entram no VaR nem na resposta da API**. Na carteira, uma opção usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
 
 - `AMERICAN`: pode ser exercida até o vencimento. É o padrão das calls;
 - `EUROPEAN`: só no vencimento. É o padrão das puts.
 
 Esses padrões seguem o mais comum no mercado brasileiro, mas há exceções: confira a série na sua corretora. A volatilidade é calculada a partir do `price` da própria opção. O modelo não prevê dividendos: supõe que o strike é ajustado quando a empresa paga proventos.
+
+As gregas valem para a posição inteira e mostram o ganho (+) ou a perda (-) em R$, exceto a gama:
+
+- **delta:** o ativo sobe R$ 1;
+- **gama:** quanto a delta muda quando o ativo sobe R$ 1;
+- **vega:** a volatilidade sobe 1 ponto percentual;
+- **theta:** passa 1 dia útil;
+- **rho:** o juro anual sobe 1 ponto percentual.
 
 ## Roadmap
 
