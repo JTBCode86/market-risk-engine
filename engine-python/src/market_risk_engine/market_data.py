@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from typing import Protocol
+
+import pandas as pd
+
+B3_SUFFIX = ".SA"
+
+
+class PriceProvider(Protocol):
+    def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
+        """Retorna precos de fechamento ajustados: index = data, colunas = ticker."""
+        ...
+
+
+class YahooPriceProvider:
+    """Precos de acoes e FIIs da B3 via yfinance (tickers recebem o sufixo .SA)."""
+
+    def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
+        import yfinance as yf
+
+        symbols = [t if t.endswith(B3_SUFFIX) else t + B3_SUFFIX for t in tickers]
+        raw = yf.download(
+            symbols, start=start, end=end, auto_adjust=True, progress=False, group_by="column"
+        )
+        if raw.empty:
+            raise ValueError("nenhum preco retornado pelo provedor")
+        close = raw["Close"]
+        if isinstance(close, pd.Series):
+            close = close.to_frame(symbols[0])
+        close.columns = [str(c).removesuffix(B3_SUFFIX) for c in close.columns]
+        close.index = pd.to_datetime(close.index).tz_localize(None)
+        return close[tickers]
+
+
+class CsvPriceProvider:
+    """Precos de um CSV (coluna `date` + uma coluna por ticker); util offline e em testes."""
+
+    def __init__(self, path: str | Path):
+        self._df = pd.read_csv(path, parse_dates=["date"], index_col="date").sort_index()
+
+    def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
+        missing = [t for t in tickers if t not in self._df.columns]
+        if missing:
+            raise KeyError(f"tickers sem preco: {', '.join(missing)}")
+        return self._df.loc[pd.Timestamp(start) : pd.Timestamp(end), tickers]
+
+
+class CachedPriceProvider:
+    """Cache em disco (parquet-free: CSV) por conjunto de tickers e periodo."""
+
+    def __init__(self, inner: PriceProvider, cache_dir: str | Path):
+        self._inner = inner
+        self._dir = Path(cache_dir)
+        self._dir.mkdir(parents=True, exist_ok=True)
+
+    def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
+        key = f"{'-'.join(sorted(tickers))}_{start}_{end}.csv"
+        path = self._dir / key
+        if path.exists():
+            return pd.read_csv(path, parse_dates=["date"], index_col="date")[tickers]
+        prices = self._inner.get_prices(tickers, start, end)
+        prices.rename_axis("date").to_csv(path)
+        return prices
