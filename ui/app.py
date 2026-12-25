@@ -105,6 +105,7 @@ menu = {
     ],
     "Controle": [
         st.Page("views/limites.py", title="Limites", icon=":material/speed:"),
+        st.Page("views/relatorios.py", title="Relatórios", icon=":material/description:"),
     ],
 }
 page = st.navigation(menu)

@@ -39,6 +39,12 @@ resource "aws_s3_bucket" "portfolios" {
   bucket = "mre-portfolios"
 }
 
+# no LocalStack, o docker compose ja cria este bucket a cada inicio
+resource "aws_s3_bucket" "reports" {
+  count  = var.use_localstack ? 0 : 1
+  bucket = "mre-reports"
+}
+
 resource "aws_sqs_queue" "risk_calc_requests" {
   name = "mre-risk-calc-requests"
 }

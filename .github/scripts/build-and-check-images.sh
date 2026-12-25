@@ -7,7 +7,7 @@ export MRE_VERSION
 # a verificacao nao depende de Tesouro, IBGE, BCB e CVM estarem no ar
 export MRE_PRELOAD=0
 registry=ghcr.io/jtbcode86/market-risk-engine
-compose=(docker compose -p mre-check -f docker-compose.release.yml)
+compose=(docker compose -p mre-check -f docker-compose.release.yml --profile s3)
 
 for image in engine:engine-python api:api-java ui:ui; do
   docker build -t "$registry/${image%%:*}:$MRE_VERSION" \
@@ -26,7 +26,7 @@ finish() {
 }
 trap finish EXIT
 # as nossas imagens nunca sao baixadas: testa exatamente o que foi construido acima
-"${compose[@]}" pull postgres
+"${compose[@]}" pull postgres localstack
 "${compose[@]}" up -d --pull never
 
 retry=(curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 10)
@@ -68,6 +68,9 @@ answer=$("${compose[@]}" exec -T ui python -c "$history")
 echo "$answer"
 grep -q '"status":"BREACHED"' <<<"$answer"
 [ "$(status -X DELETE http://127.0.0.1:8080/api/limits/1)" = 204 ]
+
+# o bucket e criado quando o LocalStack fica pronto
+"${retry[@]}" http://127.0.0.1:8080/api/reports; echo
 
 # todas as telas, com a API de verdade
 "${compose[@]}" exec -T ui python - < .github/scripts/check-ui.py

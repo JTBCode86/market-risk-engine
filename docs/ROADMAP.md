@@ -97,6 +97,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Cores e navegação: tema claro e escuro, menu em grupos, carteira de exemplo com um clique e atalhos entre as telas
 - [x] Página Sobre: o projeto, o problema que resolve e os cálculos, com exemplos simples
 - [x] Página Mercado: principais indicadores (Selic, IPCA, dólar e euro) e links para as fontes de mercado
+- [x] Relatórios no S3 simulado: gerar, listar, baixar e apagar em `/api/reports` e na tela Relatórios; primeiro uso real do LocalStack
 
 ---
 

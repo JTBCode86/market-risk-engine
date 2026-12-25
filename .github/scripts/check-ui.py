@@ -7,7 +7,7 @@ internet, e uma fonte fora do ar nao reprova.
 
 import os
 
-from client import ApiError, api
+from client import ApiError, api, download
 from formatting import number
 from streamlit.testing.v1 import AppTest
 
@@ -45,6 +45,22 @@ def check_market() -> None:
     assert len(view("mercado", {}).metric) == 5 - len(market["missing"])
 
 
+def check_reports(state: dict) -> None:
+    """Gera, baixa e apaga pela tela; o arquivo passa pelo S3 do LocalStack."""
+    app = view("relatorios", state)
+    for format_, start in (("pdf", b"%PDF"), ("excel", b"PK")):
+        app.segmented_control[0].set_value(format_).run()
+        app = click(app, "Gerar relatório", "relatorios")
+        report = api("GET", "reports")[0]
+        assert (report["portfolio"], report["format"]) == (NAME, format_)
+        content = download(f"reports/{report['id']}/file")
+        assert content.startswith(start) and len(content) == report["size"]
+    assert len(app.download_button) == 2
+    for _ in range(2):
+        app = click(app, "Sim, apagar", "relatorios")
+    assert api("GET", "reports") == []
+
+
 def main() -> None:
     assert os.path.exists(".streamlit/config.toml"), "a imagem esta sem o tema"
     check_market()
@@ -75,6 +91,8 @@ def main() -> None:
     assert len(stress.dataframe[0].value) == 4
     backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
     assert len(backtest.metric) == 3
+
+    check_reports(state)
 
     # o limite de R$ 1 estourou, e o calculo ficou no historico da carteira
     usage = view("limites", state)
