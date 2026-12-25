@@ -27,8 +27,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** coleta de preços (yfinance/brapi), retornos, VaR histórico e paramétrico (95%/99%, 1 e 10 dias), covariância, VaR da carteira, endpoint de cálculo.
 - [x] #11 Coleta de preços históricos (engine-python/src/market_risk_engine/market_data.py: YahooPriceProvider testado ao vivo, CsvPriceProvider, CachedPriceProvider)
 - [x] #12 Retornos e dados faltantes (returns.py: clean_prices, compute_returns log/simple)
-- [ ] #13 VaR histórico
-- [ ] #14 VaR paramétrico
+- [x] #13 VaR histórico (var.py: historical_var; quantil das perdas, 95%/99%, raiz do tempo para 10 dias)
+- [x] #14 VaR paramétrico (var.py: parametric_var; normal, média zero, desvio padrão amostral)
 - [ ] #15 Covariância e VaR da carteira
 - [ ] #16 Endpoint de cálculo e testes
 **Pronto quando:** carteira de ações/FIIs retorna VaR em R$ e %, validado contra cálculo independente em testes.
