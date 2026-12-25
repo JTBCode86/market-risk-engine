@@ -154,6 +154,32 @@ Limites:
 - O teste só conta as exceções. Não vê o tamanho da perda nem se elas aconteceram em dias seguidos.
 - O risco de spread do crédito privado e o Monte Carlo ficam de fora.
 
+## Stress tests
+
+`POST /api/portfolio/stress` recebe o mesmo corpo do VaR e mostra quanto a carteira ganharia ou perderia (`pnl`, negativo é perda) em situações extremas, no total e por classe. Todos os choques de um cenário acontecem juntos, e títulos, crédito e opções são recalculados.
+
+| Cenário | Ações | FIIs | Juros prefixados e DI | Juros reais | Spread de crédito | Volatilidade |
+|---|---|---|---|---|---|---|
+| `market_crisis` | -30% | -15% | +2,5 p.p. | +2 p.p. | +2 p.p. | +50% |
+| `rates_up` | -10% | -10% | +3 p.p. | +2 p.p. | +0,5 p.p. | +20% |
+| `credit_crisis` | -10% | -10% | +1 p.p. | +1 p.p. | +4 p.p. | +25% |
+| `rally` | +20% | +10% | -2,5 p.p. | -1,5 p.p. | -0,5 p.p. | -25% |
+
+A lista `worst_days` aplica à carteira de hoje os cinco piores dias do último ano, sem o spread de crédito.
+
+Para acrescentar cenários, envie `scenarios_csv` no mesmo corpo, com valores em decimal (`-0.4` é uma queda de 40%). As colunas que faltarem valem zero:
+
+```csv
+name,stocks,funds,nominal_rates,real_rates,spread,volatility
+minha crise,-0.4,-0.2,0.05,0.03,0.03,1
+```
+
+Limites:
+
+- Os cenários não têm probabilidade: mostram o tamanho da perda, não a chance de ela acontecer.
+- Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
+- Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
+
 ## Roadmap
 
 - Fase 0: Fundação

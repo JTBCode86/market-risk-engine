@@ -68,7 +68,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #31 VaR marginal e componente (risk_contribution.py: `contributions` no `POST /portfolio/var`, por posição, nos métodos paramétrico e Monte Carlo)
 - [x] #32 CVaR / Expected Shortfall (var.py: `cvar` e `cvar_pct` em cada resultado e `cvar` por classe no `POST /portfolio/var`, nos três métodos)
 - [x] #33 Backtesting (Kupiec) (backtest.py; `POST /portfolio/backtest` no engine e `POST :8080/api/portfolio/backtest` na API Java; busca de dados separada em market_history.py)
-- [ ] #34 Stress tests e cenários
+- [x] #34 Stress tests e cenários (stress.py: cenários padrão, do usuário e piores dias do ano; `POST /portfolio/stress` no engine e `POST :8080/api/portfolio/stress` na API Java)
 
 ## Fase 6 - Refino
 **Entregáveis:** relatórios PDF/Excel, cache de dados de mercado, CI/CD e deploy.

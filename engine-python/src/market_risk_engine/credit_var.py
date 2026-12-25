@@ -62,8 +62,8 @@ class CreditHolding:
 class MarkedHolding:
     key: str
     item: CreditItem
-    relative_change: Callable[[CurveSet], float]
-    """Variacao do valor, com o spread fixo, das curvas atuais para outras."""
+    relative_change: Callable[..., float]
+    """Variacao do valor com outras curvas e, se informado, um acrescimo no spread."""
 
 
 def credit_holding(
@@ -85,8 +85,8 @@ def mark_holding(
     # o nominal multiplica todos os pagamentos e se cancela na variacao
     base = price_credit(bond, curves, 1.0, mark.spread, accrued)
 
-    def change(shocked: CurveSet) -> float:
-        return price_credit(bond, shocked, 1.0, mark.spread, accrued) / base - 1
+    def change(shocked: CurveSet, spread_shift: float = 0.0) -> float:
+        return price_credit(bond, shocked, 1.0, mark.spread + spread_shift, accrued) / base - 1
 
     item = CreditItem(
         ticker=position.ticker,
