@@ -1,6 +1,8 @@
 import os
 from datetime import date
-from urllib.error import URLError
+from http.client import IncompleteRead, RemoteDisconnected
+from io import BytesIO
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -8,7 +10,9 @@ from market_risk_engine.bonds import Bond, BondType, price_from_curves, price_fr
 from market_risk_engine.curve_data import CurveSourceError
 from market_risk_engine.shocks import historical_scenarios
 from market_risk_engine.treasury_curves import (
+    TESOURO_URL,
     TreasuryCurveProvider,
+    _download,
     build_curves,
     parse_treasury_file,
 )
@@ -161,12 +165,62 @@ def test_cache_is_reused_refreshed_and_survives_failures(tmp_path):
     assert provider.get_curves(date(2026, 12, 24)) == first and fetch.calls == 3
 
 
-@pytest.mark.parametrize("error", [URLError("sem rede"), TimeoutError("lento")])
-def test_network_failure_is_reported(tmp_path, monkeypatch, error):
-    def fail(url, timeout):
-        assert "tesourotransparente.gov.br" in url
-        raise error
+@pytest.fixture
+def site(monkeypatch):
+    """O site do Tesouro com um relogio falso: cada resposta leva `seconds`."""
 
-    monkeypatch.setattr("market_risk_engine.treasury_curves.urlopen", fail)
+    class Site:
+        def __init__(self):
+            self.answers, self.seconds, self.now, self.timeouts = [], 1, 0.0, []
+
+        def urlopen(self, url, timeout):
+            assert "tesourotransparente.gov.br" in url
+            self.timeouts.append(timeout)
+            self.now += self.seconds
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return BytesIO(answer)
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.now += seconds
+
+    fake = Site()
+    monkeypatch.setattr("market_risk_engine.treasury_curves.urlopen", fake.urlopen)
+    monkeypatch.setattr("market_risk_engine.treasury_curves.time", fake)
+    return fake
+
+
+DROPPED = RemoteDisconnected("caiu")
+
+
+@pytest.mark.parametrize(
+    "error", [DROPPED, URLError(ConnectionRefusedError("recusada")), IncompleteRead(b"meio")]
+)
+def test_a_dropped_connection_is_tried_again(site, error):
+    site.answers = [error, error, b"arquivo"]
+    assert _download() == b"arquivo"
+    # as tentativas dividem um unico prazo de 90 segundos
+    assert site.timeouts == [90, 87, 81]
+
+
+@pytest.mark.parametrize(
+    ("answers", "seconds", "tries"),
+    [
+        ([DROPPED] * 3, 1, 3),
+        # caiu tarde: outra tentativa passaria do prazo de quem espera o calculo
+        ([DROPPED], 44, 1),
+        ([URLError("sem rede")], 1, 1),
+        ([TimeoutError("lento")], 1, 1),
+        ([URLError(TimeoutError("lento"))], 1, 1),
+        ([HTTPError(TESOURO_URL, 503, "fora do ar", None, None)], 1, 1),
+    ],
+)
+def test_network_failure_is_reported(tmp_path, site, answers, seconds, tries):
+    site.answers, site.seconds = list(answers), seconds
     with pytest.raises(CurveSourceError, match="falha ao baixar"):
         TreasuryCurveProvider(tmp_path).get_curves(WED)
+    assert len(site.timeouts) == tries

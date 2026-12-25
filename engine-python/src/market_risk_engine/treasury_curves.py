@@ -7,9 +7,12 @@ curva DI aberta: `di` repete a prefixada do Tesouro, que difere do DI pelo premi
 from __future__ import annotations
 
 import io
+import time
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
+from http.client import IncompleteRead
 from pathlib import Path
+from urllib.error import URLError
 from urllib.request import urlopen
 
 import numpy as np
@@ -31,6 +34,10 @@ MAX_LOOKBACK_DAYS = 10
 MIN_BUSINESS_DAYS = 21
 # o arquivo e publicado uma vez por dia
 _REFRESH_SECONDS = 6 * 3600
+# o servidor ja demorou mais de 30 segundos so para comecar a responder
+_TIMEOUT = 90
+# as vezes ele derruba a conexao e responde logo em seguida: segundos antes de cada nova tentativa
+_PAUSES = (2, 5)
 
 _KINDS = {
     "Tesouro Prefixado": BondType.LTN,
@@ -190,9 +197,23 @@ def _iso(column: Iterable[str]) -> pd.Series:
 
 
 def _download() -> bytes:
-    try:
-        # o servidor ja demorou mais de 30 segundos so para comecar a responder
-        with urlopen(TESOURO_URL, timeout=90) as response:
-            return response.read()
-    except OSError as exc:  # inclui URLError, HTTPError e timeout
-        raise CurveSourceError(f"falha ao baixar as taxas do Tesouro: {exc}") from exc
+    start = time.monotonic()
+    pauses = iter(_PAUSES)
+    while True:
+        remaining = _TIMEOUT - (time.monotonic() - start)
+        try:
+            with urlopen(TESOURO_URL, timeout=remaining) as response:
+                return response.read()
+        except (OSError, IncompleteRead) as exc:  # OSError inclui URLError, HTTPError e timeout
+            # quem espera o calculo tambem tem um prazo: so tenta de novo se sobrar metade do tempo
+            elapsed = time.monotonic() - start
+            pause = next(pauses, None)
+            if pause is None or not _was_dropped(exc) or elapsed + pause > _TIMEOUT / 2:
+                raise CurveSourceError(f"falha ao baixar as taxas do Tesouro: {exc}") from exc
+        time.sleep(pause)
+
+
+def _was_dropped(exc: Exception) -> bool:
+    """A conexao foi recusada ou caiu no meio; timeout e erro HTTP nao contam."""
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    return isinstance(cause, (ConnectionError, IncompleteRead))
