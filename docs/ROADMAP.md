@@ -30,7 +30,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #13 VaR histórico (var.py: historical_var; quantil das perdas, 95%/99%, raiz do tempo para 10 dias)
 - [x] #14 VaR paramétrico (var.py: parametric_var; normal, média zero, desvio padrão amostral)
 - [x] #15 Covariância e VaR da carteira (portfolio_var.py: covariance_matrix, portfolio_historical_var, portfolio_parametric_var; só ACAO e FII)
-- [ ] #16 Endpoint de cálculo e testes
+- [x] #16 Endpoint de cálculo e testes (var_report.py; POST /portfolio/var no engine e POST :8080/api/portfolio/var na API Java; validado em containers com preços reais e contra cálculo independente nos testes)
 **Pronto quando:** carteira de ações/FIIs retorna VaR em R$ e %, validado contra cálculo independente em testes.
 
 ## Fase 2 - Renda Fixa

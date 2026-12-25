@@ -24,7 +24,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/** Encaminha a validacao da carteira ao servico de calculo (engine-python). */
+/** Encaminha a validacao e o calculo de VaR da carteira ao servico de calculo (engine-python). */
 @RestController
 @RequestMapping("/api/portfolio")
 public class PortfolioController {
@@ -32,21 +32,39 @@ public class PortfolioController {
     private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
 
     private final RestClient engine;
+    /** Limite de resposta maior: o calculo de VaR busca precos em uma fonte externa. */
+    private final RestClient varEngine;
 
     public PortfolioController(
             @Value("${engine.url}") String engineUrl,
             @Value("${engine.connect-timeout}") Duration connectTimeout,
-            @Value("${engine.read-timeout}") Duration readTimeout) {
-        var factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(connectTimeout).build());
+            @Value("${engine.read-timeout}") Duration readTimeout,
+            @Value("${engine.var-read-timeout}") Duration varReadTimeout) {
+        var http = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        this.engine = client(http, engineUrl, readTimeout);
+        this.varEngine = client(http, engineUrl, varReadTimeout);
+    }
+
+    private static RestClient client(HttpClient http, String engineUrl, Duration readTimeout) {
+        var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(readTimeout);
-        this.engine = RestClient.builder().baseUrl(engineUrl).requestFactory(factory).build();
+        return RestClient.builder().baseUrl(engineUrl).requestFactory(factory).build();
     }
 
     @PostMapping("/validate")
     public ResponseEntity<byte[]> validate(@RequestBody Map<String, String> payload) {
+        return call(engine, "/portfolio/validate", payload);
+    }
+
+    @PostMapping("/var")
+    public ResponseEntity<byte[]> valueAtRisk(@RequestBody Map<String, String> payload) {
+        return call(varEngine, "/portfolio/var", payload);
+    }
+
+    private static ResponseEntity<byte[]> call(
+            RestClient client, String path, Map<String, String> payload) {
         try {
-            ResponseEntity<byte[]> response = engine.post().uri("/portfolio/validate").body(payload)
+            ResponseEntity<byte[]> response = client.post().uri(path).body(payload)
                     .retrieve().toEntity(byte[].class);
             return forward(response.getStatusCode(), response.getHeaders(), response.getBody());
         } catch (HttpStatusCodeException e) {

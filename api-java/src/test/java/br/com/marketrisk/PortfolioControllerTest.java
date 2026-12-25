@@ -1,7 +1,6 @@
 package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,12 +14,14 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /** Testa o controller contra um engine falso, servido por HTTP de verdade. */
@@ -28,6 +29,9 @@ class PortfolioControllerTest {
 
     private final CountDownLatch release = new CountDownLatch(1);
     private final AtomicReference<String> received = new AtomicReference<>();
+    // folga para a primeira chamada em maquina lenta; so os testes de lentidao reduzem
+    private Duration readTimeout = Duration.ofSeconds(20);
+    private Duration varReadTimeout = Duration.ofSeconds(20);
     private ExecutorService executor;
     private HttpServer engine;
 
@@ -86,6 +90,7 @@ class PortfolioControllerTest {
 
     @Test
     void returns504WhenEngineIsSlow() throws Exception {
+        readTimeout = Duration.ofMillis(300);
         engine.createContext("/portfolio/validate", exchange -> {
             try {
                 release.await();
@@ -100,8 +105,58 @@ class PortfolioControllerTest {
                 .andExpect(jsonPath("$.detail").value("servico de calculo demorou para responder"));
     }
 
+    @Test
+    void forwardsVarResult() throws Exception {
+        engineResponds("/portfolio/var", 200, "application/json", "{\"observations\":247}");
+        valueAtRisk()
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.observations").value(247));
+        assertThat(received.get()).isEqualTo("{\"csv\":\"x\"}");
+    }
+
+    @Test
+    void forwardsVarErrors() throws Exception {
+        engineResponds("/portfolio/var", 502, "application/json", "{\"detail\":\"sem precos\"}");
+        valueAtRisk()
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.detail").value("sem precos"));
+    }
+
+    @Test
+    void varWaitsLongerThanValidate() throws Exception {
+        readTimeout = Duration.ofMillis(300);
+        engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/validate");
+        engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/var");
+        validate().andExpect(status().isGatewayTimeout());
+        valueAtRisk().andExpect(status().isOk());
+    }
+
+    @Test
+    void returns504WhenVarExceedsItsOwnTimeout() throws Exception {
+        varReadTimeout = Duration.ofMillis(300);
+        engineRespondsAfter(Duration.ofSeconds(30), "/portfolio/var");
+        valueAtRisk().andExpect(status().isGatewayTimeout());
+    }
+
+    private void engineRespondsAfter(Duration delay, String path) {
+        engine.createContext(path, exchange -> {
+            try {
+                release.await(delay.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+    }
+
     private void engineResponds(int status, String contentType, String body) {
-        engine.createContext("/portfolio/validate", exchange -> {
+        engineResponds("/portfolio/validate", status, contentType, body);
+    }
+
+    private void engineResponds(String path, int status, String contentType, String body) {
+        engine.createContext(path, exchange -> {
             received.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", contentType);
@@ -112,12 +167,21 @@ class PortfolioControllerTest {
     }
 
     private ResultActions validate() throws Exception {
+        return post("validate");
+    }
+
+    private ResultActions valueAtRisk() throws Exception {
+        return post("var");
+    }
+
+    private ResultActions post(String operation) throws Exception {
         String url = "http://" + engine.getAddress().getAddress().getHostAddress()
                 + ":" + engine.getAddress().getPort();
         var controller =
-                new PortfolioController(url, Duration.ofSeconds(1), Duration.ofMillis(500));
+                new PortfolioController(
+                        url, Duration.ofSeconds(5), readTimeout, varReadTimeout);
         return MockMvcBuilders.standaloneSetup(controller).build()
-                .perform(post("/api/portfolio/validate")
+                .perform(MockMvcRequestBuilders.post("/api/portfolio/" + operation)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"csv\":\"x\"}"));
     }

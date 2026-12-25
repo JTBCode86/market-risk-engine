@@ -9,6 +9,10 @@ import pandas as pd
 B3_SUFFIX = ".SA"
 
 
+class PriceSourceError(RuntimeError):
+    """A fonte de precos falhou ou nao retornou nenhum dado."""
+
+
 class PriceProvider(Protocol):
     def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
         """Precos de fechamento ajustados de `start` a `end`, ambos inclusive.
@@ -25,22 +29,26 @@ class YahooPriceProvider:
         import yfinance as yf
 
         symbols = [t if t.endswith(B3_SUFFIX) else t + B3_SUFFIX for t in tickers]
-        raw = yf.download(
-            symbols,
-            start=start,
-            end=end + timedelta(days=1),  # yfinance exclui a data final
-            auto_adjust=True,
-            progress=False,
-            group_by="column",
-        )
+        try:
+            raw = yf.download(
+                symbols,
+                start=start,
+                end=end + timedelta(days=1),  # yfinance exclui a data final
+                auto_adjust=True,
+                progress=False,
+                group_by="column",
+            )
+        except Exception as exc:
+            raise PriceSourceError(f"falha ao consultar o Yahoo: {exc}") from exc
         if raw.empty:
-            raise ValueError("nenhum preco retornado pelo provedor")
+            raise PriceSourceError("o Yahoo nao retornou precos; confira os tickers")
         close = raw["Close"]
         if isinstance(close, pd.Series):
             close = close.to_frame(symbols[0])
-        close.columns = [str(c).removesuffix(B3_SUFFIX) for c in close.columns]
+        # ticker sem dados fica como coluna NaN; os nomes voltam como foram pedidos
+        close = close.reindex(columns=symbols).set_axis(tickers, axis=1)
         close.index = pd.to_datetime(close.index).tz_localize(None)
-        return close[tickers]
+        return close
 
 
 class CsvPriceProvider:
