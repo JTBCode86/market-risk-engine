@@ -1,0 +1,35 @@
+# Roda as imagens publicadas no GitHub, sem compilar nada:
+#   docker compose -f docker-compose.release.yml up -d
+# So aceita acesso deste computador: a API nao tem login.
+name: market-risk-engine
+
+services:
+  engine:
+    image: ghcr.io/jtbcode86/market-risk-engine/engine:${MRE_VERSION:-latest}
+    environment:
+      MRE_CACHE_DIR: /cache
+      MRE_PRELOAD: ${MRE_PRELOAD:-1}
+      EODHD_API_KEY: ${EODHD_API_KEY:-}
+    volumes:
+      - engine-cache:/cache
+
+  api:
+    image: ghcr.io/jtbcode86/market-risk-engine/api:${MRE_VERSION:-latest}
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - engine
+
+  ui:
+    image: ghcr.io/jtbcode86/market-risk-engine/ui:${MRE_VERSION:-latest}
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      - engine
+
+volumes:
+  engine-cache:

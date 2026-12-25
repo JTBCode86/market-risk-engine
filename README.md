@@ -13,6 +13,16 @@ Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com A�
 
 Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 
+### Rodar sem compilar
+
+Cada merge na `main` publica as imagens prontas no GitHub. Só é preciso ter o Docker e uma cópia do repositório:
+
+```powershell
+docker compose -f docker-compose.release.yml up -d
+```
+
+A interface fica em http://localhost:8501 e a API em http://localhost:8080, acessíveis só deste computador, porque a API não tem login. Para atualizar, rode antes o mesmo comando com `pull` no lugar de `up -d`. Para usar uma versão específica, defina `MRE_VERSION` com o hash completo do commit.
+
 ## Teste rápido
 
 Com o ambiente no ar, calcule o VaR da carteira de exemplo no PowerShell. Não precisa de conta nem de chave:
