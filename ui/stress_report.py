@@ -21,6 +21,7 @@ SHOCKS = {
     "spread": "Spread de crédito",
     "volatility": "Volatilidade",
 }
+EFFECTS = ("Perda", "Ganho")
 # somados as taxas, e nao proporcionais a elas
 POINTS = ("nominal_rates", "real_rates", "spread")
 
@@ -36,6 +37,7 @@ def worst_table(days: list[dict]) -> pd.DataFrame:
 
 def _with_text(items: list[dict], names: list[str]) -> pd.DataFrame:
     table = pd.DataFrame({"nome": names, "pnl": [item["pnl"] for item in items]})
+    table["efeito"] = [EFFECTS[item["pnl"] >= 0] for item in items]
     table["texto"] = [f"{brl(item['pnl'])} ({percent(item['pct'])})" for item in items]
     return table
 

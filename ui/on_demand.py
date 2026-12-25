@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from calculation import needs_portfolio
 from client import ApiError, api
 
 
@@ -10,9 +11,8 @@ def on_demand(operation: str, label: str) -> dict | None:
 
     So com um clique: o backtesting pede um periodo maior e pode gastar a cota da EODHD.
     """
-    current = st.session_state.get("portfolio_file")
+    current = needs_portfolio()
     if current is None:
-        st.info("Envie a sua carteira pelo painel lateral.")
         return None
     if st.button(label, type="primary"):
         st.session_state.pop(operation, None)

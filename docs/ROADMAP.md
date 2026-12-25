@@ -93,6 +93,11 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #46 Integração com a API Java. O login fica de fora: o sistema é de uso local e só abre portas no próprio computador
 - [x] #47 Testes de interface e deploy: todas as telas são usadas com a API de verdade antes de cada publicação das imagens
 
+**Melhorias depois da fase:**
+- [x] Cores e navegação: tema claro e escuro, menu em grupos, carteira de exemplo com um clique e atalhos entre as telas
+- [ ] Página Sobre: o projeto, o problema que resolve e os cálculos, com exemplos simples
+- [ ] Página Mercado: principais indicadores e links para as fontes de mercado
+
 ---
 
 ## Registro de decisões

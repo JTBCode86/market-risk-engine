@@ -1,15 +1,16 @@
 import streamlit as st
 
+from calculation import header
 from charts import value_bars
 from on_demand import on_demand
-from stress_report import class_view, scenario_table, shocks_view, worst_table
+from stress_report import EFFECTS, class_view, scenario_table, shocks_view, worst_table
 
 
 def show(result: dict) -> None:
     st.subheader("Cenários")
     scenarios = result["scenarios"]
     table = scenario_table(scenarios)
-    st.altair_chart(value_bars(table, "nome", "pnl", "texto", "Cenário"), width="stretch")
+    st.altair_chart(value_bars(table, "nome", "pnl", "texto", "Cenário", EFFECTS), width="stretch")
     st.caption(
         "Ganho ou perda da carteira, e a parte da exposição. Os cenários não têm probabilidade: "
         "mostram o tamanho da perda, não a chance de ela acontecer."
@@ -26,7 +27,7 @@ def show(result: dict) -> None:
         st.info("A carteira não teria perdido em nenhum dia.")
         return
     table = worst_table(days)
-    st.altair_chart(value_bars(table, "nome", "pnl", "texto", "Dia"), width="stretch")
+    st.altair_chart(value_bars(table, "nome", "pnl", "texto", "Dia", EFFECTS), width="stretch")
     st.caption("A carteira de hoje com as variações daqueles dias, sem o spread de crédito.")
     with st.expander("Ver por classe (R$)"):
         st.dataframe(
@@ -34,7 +35,7 @@ def show(result: dict) -> None:
         )
 
 
-st.title("Stress")
+header("Stress", "Quanto a carteira perderia em uma crise.")
 result = on_demand("stress", "Calcular stress")
 if result:
     show(result)

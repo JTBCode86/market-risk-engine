@@ -44,7 +44,7 @@ def report(diversification=5.0, positions=2):
 
 
 def test_without_a_calculation_says_what_to_do():
-    assert "clique em calcular" in run(PAGE).info[0].value
+    assert "Envie a sua carteira" in run(PAGE).info[0].value
 
 
 def test_starts_at_the_historical_99_in_one_day():
@@ -52,7 +52,7 @@ def test_starts_at_the_historical_99_in_one_day():
     assert app.metric[0].value == "110,90"
     assert app.metric[1].value == "1,23%"
     assert app.metric[2].value == "221,80"
-    assert "29/12/2025 a 23/12/2026" in app.caption[0].value
+    assert "29/12/2025 a 23/12/2026" in app.caption[1].value
     assert len(app.dataframe[0].value) == 3
 
 
@@ -64,7 +64,7 @@ def test_filters_change_every_part():
     assert not app.exception
     assert app.metric[0].value == "319,50"
     assert app.dataframe[0].value["VaR (R$)"].tolist() == [119.5, 219.5, 319.5]
-    assert "R$ 324,50" in app.caption[1].value
+    assert "R$ 324,50" in app.caption[2].value
     assert "10 dias" in app.markdown[0].value
     assert not app.info
 
@@ -75,13 +75,13 @@ def test_says_that_the_historical_method_has_no_contribution():
 
 @pytest.mark.parametrize(("gain", "text"), [(5.0, "a menos"), (-5.0, "a mais")])
 def test_explains_the_diversification_in_both_directions(gain, text):
-    caption = run(PAGE, report=report(gain)).caption[1].value
+    caption = run(PAGE, report=report(gain)).caption[2].value
     assert f"R$ 5,00 {text}" in caption
 
 
 def test_the_chart_is_cut_but_the_table_is_not():
     app = run(PAGE, report=report(positions=20))
-    assert "15 que mais pesam" in app.caption[2].value
+    assert "15 que mais pesam" in app.caption[3].value
     assert len(app.dataframe[1].value) == 20
 
 

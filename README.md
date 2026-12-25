@@ -36,7 +36,7 @@ Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentT
 
 ## Interface
 
-Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para começar, baixe a carteira de exemplo na própria tela.
+Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie a sua em CSV pelo painel lateral. O menu agrupa as telas por assunto, e no fim de cada uma há atalhos para a anterior e a próxima.
 
 - **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
 - **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
@@ -44,6 +44,8 @@ Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
+
+As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
 O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
 

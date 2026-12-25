@@ -1,11 +1,12 @@
-"""Entrada da interface: painel lateral, comum a todas as telas, e navegacao.
+"""Entrada da interface: painel lateral, comum a todas as telas, menu e atalhos entre elas.
 
-O painel guarda na sessao `portfolio_file` (carteira valida) e `report` (ultimo VaR dela). As telas
-de stress e backtesting guardam `stress` e `backtest`.
+O que fica na sessao esta em `calculation.py`. As telas de stress e backtesting guardam tambem
+`stress` e `backtest`.
 """
 
 import streamlit as st
 
+from calculation import EXAMPLE, calculate, drop_example, use_example
 from client import ApiError, api
 from formatting import brl
 
@@ -18,7 +19,9 @@ def read_text(uploaded) -> str | None:
 
 
 def sidebar() -> None:
-    portfolio_file = st.file_uploader("Carteira (CSV)", type="csv")
+    portfolio_file = st.file_uploader(
+        "Carteira (CSV)", type="csv", key=f"upload_{st.session_state.get('upload', 0)}"
+    )
     prices_file = st.file_uploader(
         "Preços de ações e FIIs (CSV, opcional)",
         type="csv",
@@ -30,8 +33,11 @@ def sidebar() -> None:
         max_chars=60,
         help="O consumo dos limites fica gravado com este nome. Sem nome, nada é gravado.",
     ).strip()
+    if portfolio_file is not None:
+        drop_example()
+    example = "example" in st.session_state
     try:
-        payload = {"csv": read_text(portfolio_file)}
+        payload = {"csv": EXAMPLE.read_text("utf-8") if example else read_text(portfolio_file)}
         if prices_file is not None:
             payload["prices_csv"] = read_text(prices_file)
     except UnicodeDecodeError:
@@ -40,6 +46,7 @@ def sidebar() -> None:
         return
     if payload["csv"] is None:
         forget()
+        st.button("Usar carteira de exemplo", on_click=use_example, width="stretch")
         return
     current = st.session_state.get("portfolio_file")
     if current is None or current["payload"] != payload:
@@ -51,9 +58,11 @@ def sidebar() -> None:
             return
         current = st.session_state["portfolio_file"] = {"payload": payload, "summary": summary}
     current["name"] = name
+    if example:
+        st.button("Tirar carteira de exemplo", on_click=drop_example, width="stretch")
     st.success(f"{current['summary']['positions']} posições: {brl(current['summary']['market_value'])}")
-    if st.button("Calcular VaR e conferir limites", type="primary"):
-        calculate(payload, name)
+    if st.button("Calcular VaR e conferir limites", type="primary", width="stretch") and calculate():
+        st.success("VaR calculado. Veja **VaR**, **Retornos** e **Limites**.")
 
 
 def forget() -> None:
@@ -62,31 +71,42 @@ def forget() -> None:
         st.session_state.pop(key, None)
 
 
-def calculate(payload: dict, name: str) -> None:
-    st.session_state.pop("report", None)
-    with st.spinner("Calculando. A primeira vez do dia pode levar mais de um minuto."):
-        try:
-            report = api("POST", "portfolio/var", timeout=150, json=payload | {"portfolio": name})
-        except ApiError as e:
-            st.error(str(e))
-            return
-    st.session_state["report"] = report
-    if report["limits"]["recorded"]:
-        st.session_state["history_of"] = name
-    st.success("VaR calculado. Veja **VaR**, **Retornos** e **Limites**.")
+def shortcuts(pages: list, current) -> None:
+    """Links para a tela anterior e a seguinte, na ordem do menu."""
+    titles = [page.title for page in pages]
+    position = titles.index(current.title)
+    st.divider()
+    with st.container(horizontal=True, horizontal_alignment="distribute"):
+        if position > 0:
+            before = pages[position - 1]
+            st.page_link(before, label=f"Anterior: {before.title}", icon=":material/arrow_back:")
+        if position + 1 < len(pages):
+            after = pages[position + 1]
+            st.page_link(
+                after,
+                label=f"Próxima: {after.title}",
+                icon=":material/arrow_forward:",
+                icon_position="right",
+            )
 
 
-st.set_page_config(page_title="Market Risk Engine", layout="wide")
-page = st.navigation(
-    [
+st.set_page_config(page_title="Market Risk Engine", page_icon=":material/monitoring:", layout="wide")
+menu = {
+    "Início": [
         st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
+    ],
+    "Risco": [
         st.Page("views/var.py", title="VaR", icon=":material/trending_down:"),
         st.Page("views/retornos.py", title="Retornos", icon=":material/bar_chart:"),
         st.Page("views/stress.py", title="Stress", icon=":material/bolt:"),
         st.Page("views/backtesting.py", title="Backtesting", icon=":material/fact_check:"),
+    ],
+    "Controle": [
         st.Page("views/limites.py", title="Limites", icon=":material/speed:"),
-    ]
-)
+    ],
+}
+page = st.navigation(menu)
 with st.sidebar:
     sidebar()
 page.run()
+shortcuts([item for group in menu.values() for item in group], page)

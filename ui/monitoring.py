@@ -3,6 +3,7 @@
 import altair as alt
 import pandas as pd
 
+from charts import BAR_COLOR, TEXT_COLOR
 from formatting import CLASSES, METHODS, brl, percent
 
 TIMEZONE = "America/Sao_Paulo"
@@ -11,7 +12,7 @@ STATUS_COLORS = {"OK": "#0aac23", "WARNING": "#fbb315", "BREACHED": "#dc3c3d"}
 SCOPES = {"PORTFOLIO": "Carteira"} | CLASSES
 # acima disso a barra para de crescer, para um limite estourado nao esmagar os outros
 MAX_BAR = 1.5
-VAR_COLOR, LIMIT_COLOR = "#338ced", "#808080"
+VAR_COLOR, LIMIT_COLOR = BAR_COLOR, TEXT_COLOR
 
 
 def usage_table(items: list[dict]) -> pd.DataFrame:

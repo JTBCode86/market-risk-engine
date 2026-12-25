@@ -8,6 +8,9 @@ from pandas.io.formats.style import Styler
 
 from formatting import CLASSES, METHODS, brl, number, percent
 
+# nomes de uma contribuicao positiva e de uma negativa
+EFFECTS = ("Aumenta o risco", "Protege a carteira")
+
 
 def pick(items: list[dict], confidence: float, days: int, method: str | None = None) -> list[dict]:
     """Os itens da confianca e do prazo escolhidos e, se informado, do metodo."""
@@ -47,6 +50,7 @@ def contribution_table(items: list[dict]) -> pd.DataFrame:
     repeated = Counter(item["ticker"] for item in items)
     table["ativo"] = [_name(item, repeated[item["ticker"]] > 1) for item in items]
     table["classe"] = table["asset_class"].map(CLASSES)
+    table["efeito"] = [EFFECTS[item["component"] < 0] for item in items]
     table["texto"] = [f"{brl(i['component'])} ({percent(i['share'] or 0)})" for i in items]
     return table.sort_values("component", ascending=False, ignore_index=True)
 

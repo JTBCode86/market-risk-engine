@@ -1,5 +1,6 @@
 import streamlit as st
 
+from calculation import header
 from client import ApiError, api
 from limit_form import show_register
 from monitoring import (
@@ -35,7 +36,7 @@ def show_result(limits: dict) -> None:
 def show_usage(items: list[dict]) -> None:
     table = usage_table(items)
     for column, (status, label) in zip(st.columns(3), STATUSES.items(), strict=True):
-        column.metric(label, int((table["status"] == status).sum()))
+        column.metric(label, int((table["status"] == status).sum()), border=True)
     st.altair_chart(usage_chart(table), width="stretch")
 
 
@@ -76,7 +77,7 @@ def show_history() -> None:
         )
 
 
-st.title("Limites")
+header("Limites", "Quanto do risco que você aceita já está em uso.")
 usage, register = st.tabs(["Consumo", "Cadastro"])
 with usage:
     if "report" in st.session_state:

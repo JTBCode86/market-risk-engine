@@ -4,6 +4,8 @@ Os testes de `ui/tests` usam uma API falsa. Aqui, um campo que mude de nome na A
 falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios: nada depende da internet.
 """
 
+import os
+
 from client import api
 from formatting import number
 from streamlit.testing.v1 import AppTest
@@ -32,6 +34,7 @@ def click(app: AppTest, label: str, page: str) -> AppTest:
 
 
 def main() -> None:
+    assert os.path.exists(".streamlit/config.toml"), "a imagem esta sem o tema"
     limits = click_limit("Criar", amount=1.0)
     assert "Limite criado" in limits.success[0].value
 
