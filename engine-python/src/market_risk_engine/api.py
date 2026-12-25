@@ -8,7 +8,7 @@ from functools import partial
 from io import StringIO
 from typing import Annotated, TypeVar
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 from market_risk_engine import __version__
@@ -26,11 +26,16 @@ from market_risk_engine.market_data import (
 from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
 from market_risk_engine.preload import background_preload
+from market_risk_engine.report_content import RiskReport, compute_report
+from market_risk_engine.report_excel import render_excel
+from market_risk_engine.report_pdf import render_pdf
 from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
 
-Report = TypeVar("Report", VarReport, BacktestReport, StressReport)
+Report = TypeVar("Report", VarReport, BacktestReport, StressReport, RiskReport)
+
+EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @asynccontextmanager
@@ -122,6 +127,36 @@ def portfolio_stress(
     payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> StressReport:
     return _compute(partial(compute_stress, scenarios_csv=payload.scenarios_csv), payload, sources)
+
+
+@app.post("/portfolio/report/pdf", response_class=Response)
+def portfolio_report_pdf(
+    payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> Response:
+    return _file(payload, sources, render_pdf, "pdf", "application/pdf")
+
+
+@app.post("/portfolio/report/excel", response_class=Response)
+def portfolio_report_excel(
+    payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> Response:
+    return _file(payload, sources, render_excel, "xlsx", EXCEL_TYPE)
+
+
+def _file(
+    payload: StressPayload,
+    sources: MarketSources,
+    render: Callable[[RiskReport], bytes],
+    extension: str,
+    media_type: str,
+) -> Response:
+    report = _compute(partial(compute_report, scenarios_csv=payload.scenarios_csv), payload, sources)
+    name = f"relatorio-risco-{report.as_of}.{extension}"
+    return Response(
+        render(report),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 def _compute(

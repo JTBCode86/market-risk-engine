@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from io import StringIO
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -27,6 +27,8 @@ from market_risk_engine.cache import update
 EODHD_URL = "https://eodhd.com/api/eod/{symbol}?{query}"
 _DEMO = re.compile(r"DEMO\d{0,2}")
 _TICKER = re.compile(r"[A-Z0-9]{4,8}")
+
+Origin = Literal["csv", "demo", "online"]
 
 
 class PriceSourceError(RuntimeError):
@@ -54,12 +56,7 @@ class PriceRouter:
         demo = DemoPriceProvider()
         without_source = []
         for ticker in tickers:
-            if self._csv is not None and ticker in self._csv.tickers:
-                source = self._csv
-            elif _DEMO.fullmatch(ticker):
-                source = demo
-            else:
-                source = self._online
+            source = {"csv": self._csv, "demo": demo, "online": self._online}[self._origin(ticker)]
             if source is None:
                 without_source.append(ticker)
             else:
@@ -71,6 +68,15 @@ class PriceRouter:
             )
         frames = [source.get_prices(names, start, end) for source, names in by_source.items()]
         return pd.concat(frames, axis=1, sort=True)[tickers]
+
+    def origins(self, tickers: list[str]) -> dict[str, Origin]:
+        """De onde vem o preco de cada ticker."""
+        return {ticker: self._origin(ticker) for ticker in tickers}
+
+    def _origin(self, ticker: str) -> Origin:
+        if self._csv is not None and ticker in self._csv.tickers:
+            return "csv"
+        return "demo" if _DEMO.fullmatch(ticker) else "online"
 
 
 class DemoPriceProvider:
