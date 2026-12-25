@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from io import StringIO
 from typing import Annotated, TypeVar
 
@@ -23,10 +24,11 @@ from market_risk_engine.market_data import (
 )
 from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
+from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
 
-Report = TypeVar("Report", VarReport, BacktestReport)
+Report = TypeVar("Report", VarReport, BacktestReport, StressReport)
 
 app = FastAPI(title="market-risk-engine", version=__version__)
 
@@ -38,6 +40,11 @@ class CsvPayload(BaseModel):
 class VarPayload(CsvPayload):
     prices_csv: str | None = None
     """Precos de acoes e FIIs: coluna `date` e uma por ticker (ver CsvPriceProvider)."""
+
+
+class StressPayload(VarPayload):
+    scenarios_csv: str | None = None
+    """Cenarios extras: coluna `name` e uma por choque (ver StressScenario)."""
 
 
 def get_price_provider() -> PriceProvider | None:
@@ -95,6 +102,13 @@ def portfolio_backtest(
     payload: VarPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> BacktestReport:
     return _compute(compute_backtest, payload, sources)
+
+
+@app.post("/portfolio/stress")
+def portfolio_stress(
+    payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> StressReport:
+    return _compute(partial(compute_stress, scenarios_csv=payload.scenarios_csv), payload, sources)
 
 
 def _compute(
