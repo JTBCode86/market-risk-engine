@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -32,9 +33,11 @@ public class LimitController {
     private static final Logger log = LoggerFactory.getLogger(LimitController.class);
 
     private final LimitRepository limits;
+    private final LimitCheckRepository checks;
 
-    LimitController(LimitRepository limits) {
+    LimitController(LimitRepository limits, LimitCheckRepository checks) {
         this.limits = limits;
+        this.checks = checks;
     }
 
     @GetMapping
@@ -45,6 +48,18 @@ public class LimitController {
     @GetMapping("/{id}")
     public VarLimit get(@PathVariable long id) {
         return limits.find(id).orElseThrow(LimitNotFoundException::new);
+    }
+
+    /** Consumo gravado a cada calculo do VaR feito com o nome da carteira. */
+    @GetMapping("/history")
+    public List<LimitCheck> history(@RequestParam String portfolio) {
+        return checks.find(portfolio);
+    }
+
+    /** Nomes das carteiras que tem historico. */
+    @GetMapping("/portfolios")
+    public List<String> portfolios() {
+        return checks.portfolios();
     }
 
     @PostMapping

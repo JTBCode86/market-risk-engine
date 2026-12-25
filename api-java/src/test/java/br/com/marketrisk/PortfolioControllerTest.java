@@ -2,6 +2,7 @@ package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -49,7 +50,7 @@ class PortfolioControllerTest {
         executor = Executors.newCachedThreadPool();
         engine.setExecutor(executor);
         engine.start();
-        when(limits.addTo(any())).thenAnswer(call -> call.getArgument(0));
+        when(limits.addTo(any(), any())).thenAnswer(call -> call.getArgument(0));
     }
 
     @AfterEach
@@ -130,19 +131,37 @@ class PortfolioControllerTest {
         valueAtRisk()
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail").value("sem precos"));
-        verify(limits, never()).addTo(any());
+        verify(limits, never()).addTo(any(), any());
     }
 
     @Test
     void addsTheLimitCheckToTheVarResult() throws Exception {
-        when(limits.addTo(any())).thenReturn("{\"limits\":{}}".getBytes(StandardCharsets.UTF_8));
+        when(limits.addTo(any(), any())).thenReturn("{\"limits\":{}}".getBytes(StandardCharsets.UTF_8));
         engineResponds("/portfolio/var", 200, "application/json", "{\"observations\":247}");
         valueAtRisk().andExpect(status().isOk()).andExpect(jsonPath("$.limits").exists());
     }
 
     @Test
+    void thePortfolioNameGoesToTheHistoryAndNotToTheEngine() throws Exception {
+        engineResponds("/portfolio/var", 200, "application/json", "{}");
+        post("var", "{\"csv\":\"x\",\"portfolio\":\" Ações \"}").andExpect(status().isOk());
+        assertThat(received.get()).isEqualTo("{\"csv\":\"x\"}");
+        verify(limits).addTo(any(), eq("Ações"));
+        post("var", "{\"csv\":\"x\",\"portfolio\":\"  \"}").andExpect(status().isOk());
+        verify(limits).addTo(any(), eq(null));
+    }
+
+    @Test
+    void rejectsALongPortfolioNameBeforeCalculating() throws Exception {
+        engineResponds("/portfolio/var", 200, "application/json", "{}");
+        post("var", "{\"csv\":\"x\",\"portfolio\":\"" + "a".repeat(61) + "\"}")
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(received.get()).isNull();
+    }
+
+    @Test
     void returns502WhenTheVarResultCannotBeRead() throws Exception {
-        when(limits.addTo(any())).thenThrow(new IOException("invalido"));
+        when(limits.addTo(any(), any())).thenThrow(new IOException("invalido"));
         engineResponds("/portfolio/var", 200, "application/json", "{");
         valueAtRisk()
                 .andExpect(status().isBadGateway())
@@ -235,6 +254,10 @@ class PortfolioControllerTest {
     }
 
     private ResultActions post(String operation) throws Exception {
+        return post(operation, "{\"csv\":\"x\"}");
+    }
+
+    private ResultActions post(String operation, String body) throws Exception {
         String url = "http://" + engine.getAddress().getAddress().getHostAddress()
                 + ":" + engine.getAddress().getPort();
         var controller =
@@ -243,6 +266,6 @@ class PortfolioControllerTest {
         return MockMvcBuilders.standaloneSetup(controller).build()
                 .perform(MockMvcRequestBuilders.post("/api/portfolio/" + operation)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"csv\":\"x\"}"));
+                        .content(body));
     }
 }

@@ -43,11 +43,11 @@ services:
   ui:
     image: ghcr.io/jtbcode86/market-risk-engine/ui:${MRE_VERSION:-latest}
     environment:
-      ENGINE_URL: http://engine:8000
+      API_URL: http://api:8080/api
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:
-      - engine
+      - api
 
 volumes:
   engine-cache:

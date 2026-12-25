@@ -55,11 +55,16 @@ echo "$answer"
 grep -q '"amount":1500.00' <<<"$answer"
 
 # alerta: um limite de R$ 1 estoura com precos ficticios, que nao dependem da internet
-prices='{"csv":"asset_type,ticker,quantity,price\nACAO,DEMO3,10,40\n"}'
+prices='{"csv":"asset_type,ticker,quantity,price\nACAO,DEMO3,10,40\n","portfolio":"Teste"}'
 [ "$(status -X PUT http://127.0.0.1:8080/api/limits/1 -H "Content-Type: application/json" \
   -d "${limit/1500/1}")" = 200 ]
 answer=$(curl -fsS --max-time 60 http://127.0.0.1:8080/api/portfolio/var \
   -H "Content-Type: application/json" -d "$prices")
 echo "${answer##*\"limits\":}"
 grep -q '"limits":{"status":"BREACHED"' <<<"$answer"
+# o calculo entra no historico, e a interface alcanca a API para mostrar
+history='import os, requests as r; print(r.get(os.environ["API_URL"] + "/limits/history?portfolio=Teste").text)'
+answer=$("${compose[@]}" exec -T ui python -c "$history")
+echo "$answer"
+grep -q '"status":"BREACHED"' <<<"$answer"
 [ "$(status -X DELETE http://127.0.0.1:8080/api/limits/1)" = 204 ]
