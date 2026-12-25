@@ -1,6 +1,5 @@
 import math
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,7 +9,6 @@ from fastapi.testclient import TestClient
 from market_risk_engine.api import app, get_price_provider
 from market_risk_engine.market_data import PriceSourceError
 
-SAMPLE = Path(__file__).parent / "sample_portfolio.csv"
 HEADER = "asset_type,ticker,quantity,price\n"
 CSV = HEADER + "ACAO,AAA,1000,38.5\nFII,BBB,200,160\nACAO,CCC,-300,20\nACAO,AAA,100,38.5\n"
 
@@ -91,12 +89,9 @@ def test_requests_one_year_until_yesterday(provider):
     assert end - start == timedelta(days=365)
 
 
-def test_invalid_csv_and_unsupported_assets_do_not_query_prices(provider):
+def test_invalid_csv_does_not_query_prices(provider):
     bad = _post(HEADER + "ACAO,AAA,1,0\n")
     assert bad.status_code == 422 and "linha 2" in bad.json()["detail"][0]
-    unsupported = _post(SAMPLE.read_text())
-    assert unsupported.status_code == 422
-    assert "PETRK400 (OPCAO)" in unsupported.json()["detail"]
     assert provider.call is None
 
 

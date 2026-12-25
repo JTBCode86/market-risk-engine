@@ -1,8 +1,10 @@
-asset_type,ticker,quantity,price,maturity,rate,index,nominal,coupon_months,amortization,rating,spread
-ACAO,DEMO3,500,40,,,,,,,,
-ACAO,DEMO4,300,25,,,,,,,,
-FII,DEMO11,200,100,,,,,,,,
-RENDA_FIXA,LTN2031,30,597,2031-01-01,,,,,,,
-RENDA_FIXA,NTNB2035,5,4428,2035-05-15,,,,,,,
-RENDA_FIXA,CDB DEMO,10,1000,2029-06-15,1.10,CDI,,,,,
-CRI,CRI DEMO,20,1000,2032-03-15,0.09,IPCA,1000,6,BULLET,AA,0.015
+asset_type,ticker,quantity,price,maturity,rate,index,nominal,coupon_months,amortization,rating,spread,strike,option_type,underlying,underlying_price
+ACAO,DEMO3,500,40,,,,,,,,,,,,
+ACAO,DEMO4,300,25,,,,,,,,,,,,
+FII,DEMO11,200,100,,,,,,,,,,,,
+RENDA_FIXA,LTN2031,30,597,2031-01-01,,,,,,,,,,,
+RENDA_FIXA,NTNB2035,5,4428,2035-05-15,,,,,,,,,,,
+RENDA_FIXA,CDB DEMO,10,1000,2029-06-15,1.10,CDI,,,,,,,,,
+CRI,CRI DEMO,20,1000,2032-03-15,0.09,IPCA,1000,6,BULLET,AA,0.015,,,,
+OPCAO,DEMO CALL,-300,6.0,2028-06-16,,,,,,,,50,CALL,DEMO3,40
+OPCAO,DEMO PUT,500,2.5,2028-06-16,,,,,,,,38,PUT,DEMO3,40

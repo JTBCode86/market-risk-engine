@@ -7,7 +7,7 @@ import pytest
 from scipy.stats import norm
 
 from market_risk_engine.curves import Curve
-from market_risk_engine.greeks import option_greeks, position_greeks
+from market_risk_engine.greeks import mark_option, option_greeks
 from market_risk_engine.options import Option, option_price
 from market_risk_engine.portfolio import ExerciseStyle, OptionKind, Position
 
@@ -116,14 +116,14 @@ def _position(**changes):
 
 
 def test_position_uses_curve_and_implied_volatility():
-    item = position_greeks(_position(), 40, CURVE)
+    item = mark_option(_position(), 40, CURVE).item
     option = _option(CALL, AMERICAN)
     years = option.years(REF_DATE)
     assert item.rate == pytest.approx(CURVE.rate(round(years * 252)))
     assert option_price(option, 40, item.rate, item.implied_vol, years) == pytest.approx(3.5)
     unit = option_greeks(option, 40, item.rate, item.implied_vol, years)
     assert astuple(item.greeks) == pytest.approx([100 * g for g in astuple(unit)])
-    short = position_greeks(_position(quantity=-100), 40, CURVE)
+    short = mark_option(_position(quantity=-100), 40, CURVE).item
     assert astuple(short.greeks) == pytest.approx([-g for g in astuple(item.greeks)])
 
 
@@ -138,4 +138,13 @@ def test_position_uses_curve_and_implied_volatility():
 )
 def test_position_errors_name_the_option(changes, message):
     with pytest.raises(ValueError, match=f"DEMOF40: .*{message}"):
-        position_greeks(_position(**changes), 40, CURVE)
+        mark_option(_position(**changes), 40, CURVE)
+
+
+def test_put_worth_only_its_exercise_behaves_as_exercised():
+    # vencimento curto e strike alto: exercer agora vale 60 - 40 = 20
+    changes = {"option_type": "PUT", "exercise_style": "AMERICAN", "strike": 60, "price": 20}
+    item = mark_option(_position(**changes), 40, CURVE).item
+    assert item.implied_vol is None
+    assert item.greeks.delta == pytest.approx(-100)
+    assert (item.greeks.gamma, item.greeks.vega) == pytest.approx((0, 0), abs=1e-6)

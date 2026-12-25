@@ -21,6 +21,7 @@ from market_risk_engine.portfolio import AssetType, ExerciseStyle, OptionKind, P
 
 TREE_STEPS = 200
 MIN_VOL, MAX_VOL = 0.01, 5.0
+HALF_CENT = 0.005
 # padrao quando a carteira nao informa o estilo de exercicio
 _DEFAULT_STYLE = {
     OptionKind.CALL: ExerciseStyle.AMERICAN,
@@ -54,30 +55,30 @@ def option_from_position(position: Position) -> Option:
 
 
 def option_price(
-    option: Option, spot: ArrayLike, rate: float, vol: ArrayLike, years: float
+    option: Option, spot: ArrayLike, rate: ArrayLike, vol: ArrayLike, years: float
 ) -> float | np.ndarray:
-    """Preco por acao. `spot` e `vol` aceitam um valor ou varios, um por cenario.
+    """Preco por acao. `spot`, `rate` e `vol` aceitam um valor ou varios, um por cenario.
 
     A call americana sem dividendos vale o mesmo que a europeia, desde que o juro nao seja
     negativo: exercer antes so adianta o pagamento do strike.
     """
-    spots, vols = np.broadcast_arrays(np.asarray(spot, dtype=float), np.asarray(vol, dtype=float))
+    spots, rates, vols = _broadcast(spot, rate, vol)
     if not (spots > 0).all():
         raise ValueError("o preco do ativo deve ser maior que zero")
     if not (vols > 0).all():
         raise ValueError("a volatilidade deve ser maior que zero")
-    if not rate > -1 or not years >= 0:
+    if not (rates > -1).all() or not years >= 0:
         raise ValueError("taxa ou prazo invalido")
     if years == 0:
         prices = _payoff(option, spots)
     else:
-        european = _black_scholes(option, spots, math.log1p(rate), vols, years)
+        european = _black_scholes(option, spots, np.log1p(rates), vols, years)
         early = option.style is ExerciseStyle.AMERICAN and (
-            option.kind is OptionKind.PUT or rate < 0
+            option.kind is OptionKind.PUT or (rates < 0).any()
         )
         # a americana nunca vale menos que a europeia; o maximo elimina o erro numerico da arvore
         prices = (
-            np.maximum(binomial_price(option, spots, rate, vols, years), european)
+            np.maximum(binomial_price(option, spots, rates, vols, years), european)
             if early
             else european
         )
@@ -87,7 +88,7 @@ def option_price(
 def binomial_price(
     option: Option,
     spot: ArrayLike,
-    rate: float,
+    rate: ArrayLike,
     vol: ArrayLike,
     years: float,
     steps: int = TREE_STEPS,
@@ -96,10 +97,9 @@ def binomial_price(
 
     O ultimo passo usa Black-Scholes, o que reduz a oscilacao do resultado com o numero de passos.
     """
-    spots, vols = np.broadcast_arrays(np.asarray(spot, dtype=float), np.asarray(vol, dtype=float))
-    spots, vols = spots[..., None], vols[..., None]
+    spots, rates, vols = (values[..., None] for values in _broadcast(spot, rate, vol))
     dt = years / steps
-    growth = (1 + rate) ** dt
+    growth = (1 + rates) ** dt
     move = vols * math.sqrt(dt)
     # probabilidade de alta que mantem o preco medio igual ao termo
     up = 1 / (1 + np.exp(move))
@@ -108,7 +108,7 @@ def binomial_price(
         return spots * growth**step * np.exp(move * (2 * np.arange(step + 1) - step))
 
     american = option.style is ExerciseStyle.AMERICAN
-    values = _black_scholes(option, prices_at(steps - 1), math.log1p(rate), vols, dt)
+    values = _black_scholes(option, prices_at(steps - 1), np.log1p(rates), vols, dt)
     if american:
         values = np.maximum(values, _payoff(option, prices_at(steps - 1)))
     for step in range(steps - 2, -1, -1):
@@ -116,6 +116,13 @@ def binomial_price(
         if american:
             values = np.maximum(values, _payoff(option, prices_at(step)))
     return values[..., 0]
+
+
+def worth_only_exercise(option: Option, price: float, spot: float) -> bool:
+    """Se o preco, em centavos, e so o ganho de exercer agora (put americana bem valorizada)."""
+    gain = float(_payoff(option, np.asarray(spot, dtype=float)))
+    american_put = option.style is ExerciseStyle.AMERICAN and option.kind is OptionKind.PUT
+    return american_put and gain > 0 and abs(price - gain) <= HALF_CENT
 
 
 def implied_volatility(
@@ -128,8 +135,7 @@ def implied_volatility(
     def difference(vol: float) -> float:
         return option_price(option, spot, rate, vol, years) - price
 
-    intrinsic = float(_payoff(option, np.asarray(spot, dtype=float)))
-    if option.style is ExerciseStyle.AMERICAN and intrinsic > 0 and math.isclose(price, intrinsic):
+    if worth_only_exercise(option, price, spot):
         raise ValueError(
             f"o preco {price} e so o ganho de exercer agora; dele nao da para tirar a volatilidade"
         )
@@ -148,8 +154,12 @@ def _black_scholes(option, spots, log_rate, vols, years) -> np.ndarray:
     d1 = (np.log(spots / option.strike) + log_rate * years) / deviation + deviation / 2
     d2 = d1 - deviation
     sign = _sign(option)
-    discounted_strike = option.strike * math.exp(-log_rate * years)
+    discounted_strike = option.strike * np.exp(-log_rate * years)
     return sign * (spots * norm.cdf(sign * d1) - discounted_strike * norm.cdf(sign * d2))
+
+
+def _broadcast(*values: ArrayLike) -> tuple[np.ndarray, ...]:
+    return np.broadcast_arrays(*(np.asarray(v, dtype=float) for v in values))
 
 
 def _payoff(option: Option, spots: np.ndarray) -> np.ndarray:

@@ -3,10 +3,12 @@
 Na renda fixa, o "retorno" de cada dia e a variacao do titulo de hoje quando as curvas atuais
 sofrem a mudanca observada naquele dia. Assim ela se soma a acoes e FIIs nas mesmas datas.
 O credito privado entra da mesma forma no risco de juros; o risco de spread e somado no fim.
+As opcoes sao recalculadas em cada dia no VaR historico; no parametrico, usam delta e rho.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import partial
@@ -23,14 +25,17 @@ from market_risk_engine.credit_var import (
     spread_var,
 )
 from market_risk_engine.curve_data import CurveSet
+from market_risk_engine.curves import DAYS_PER_YEAR
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.fixed_income import (
     instrument_from_position,
     model_price,
     relative_change,
 )
+from market_risk_engine.greeks import MarkedOption, OptionItem, mark_option
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.market_data import PriceProvider
+from market_risk_engine.option_var import full_change, option_returns
 from market_risk_engine.portfolio import CREDIT_TYPES, AssetType, Portfolio, Position
 from market_risk_engine.portfolio_var import (
     exposure_key,
@@ -46,8 +51,10 @@ from market_risk_engine.treasury_curves import TreasuryCurveProvider
 CONFIDENCES = (0.95, 0.99)
 HORIZONS = (1, 10)
 LOOKBACK_DAYS = 365
+_STOCK_TYPES = {AssetType.ACAO, AssetType.FII}
 # o VaR historico de 99% exige 100 retornos, ou seja, 101 precos
 MIN_PRICES = 101
+VOL_SHOCK = 0.25
 
 
 @dataclass(frozen=True)
@@ -59,7 +66,7 @@ class VarItem:
     """Total: `market_amount` + `spread_amount`."""
     pct: float
     market_amount: float
-    """Acoes, FIIs e juros, inclusive os juros do credito privado."""
+    """Acoes, FIIs, opcoes e juros, inclusive os juros do credito privado."""
     spread_amount: float
     """Spread de credito, sempre parametrico e com as premissas; nao inclui calote."""
 
@@ -81,7 +88,25 @@ class FixedIncomeItem:
 class ScenarioItem:
     name: str
     pnl: float
-    """Ganho (+) ou perda (-) da renda fixa e do credito em R$, com choque de 1 ponto percentual."""
+    """Ganho (+) ou perda (-) em R$ da renda fixa, do credito e das opcoes.
+
+    Choque de 1 ponto percentual nos juros ou, em `vol_up` e `vol_down`, de 25% da volatilidade
+    de cada opcao (de 40% para 50%, por exemplo).
+    """
+
+
+@dataclass(frozen=True)
+class OptionVarItem:
+    """VaR de mercado da carteira inteira, com tres tratamentos das opcoes."""
+
+    confidence: float
+    horizon_days: int
+    full_revaluation: float
+    """Historico, recalculando as opcoes: e o que vale em `results`."""
+    delta_historical: float
+    """Historico, so com delta e rho: a diferenca para o anterior e o efeito da curvatura."""
+    delta_normal: float
+    """Parametrico, so com delta e rho: tambem supoe retornos normais."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +120,8 @@ class VarReport:
     fixed_income: list[FixedIncomeItem]
     credit: list[CreditItem]
     scenarios: list[ScenarioItem]
+    options: list[OptionItem]
+    option_var: list[OptionVarItem]
 
 
 def compute_var_report(
@@ -116,8 +143,13 @@ def compute_var_report(
         assumptions = SpreadAssumptions()
         held_credit = [credit_holding(p, assumptions, end) for p in credit_positions]
         marker = CreditMarker(curve_provider, index_provider, cvm_provider, assumptions)
-    rate_sensitive = instruments.keys() | {exposure_key(p) for p in credit_positions}
-    tickers = [key for key in exposure.index if key not in rate_sensitive]
+    option_positions = [p for p in portfolio.positions if p.asset_type is AssetType.OPCAO]
+    for position in option_positions:
+        if position.maturity <= end:
+            raise ValueError(f"{position.ticker}: opcao vencida em {position.maturity}")
+    stocks = [p.ticker for p in portfolio.positions if p.asset_type in _STOCK_TYPES]
+    # sem repetir e na ordem da carteira
+    tickers = list(dict.fromkeys(stocks + [p.underlying for p in option_positions]))
     start = end - timedelta(days=LOOKBACK_DAYS)
 
     prices = pd.DataFrame()
@@ -125,8 +157,10 @@ def compute_var_report(
         prices = provider.get_prices(tickers, start, end)
         _check_history(prices)
         prices = clean_prices(prices, min_obs=MIN_PRICES)
-    fixed_income, marked, scenarios = [], [], []
-    if rate_sensitive:
+    fixed_income, marked, scenarios, option_items = [], [], [], []
+    options: dict[str, MarkedOption] = {}
+    option_rates = pd.DataFrame()
+    if bonds or credit_positions or option_positions:
         history = {pd.Timestamp(c.ref_date): c for c in curve_provider.get_history(start, end)}
         dates = [d for d in history if not tickers or d in prices.index]
         if len(dates) < MIN_PRICES:
@@ -149,22 +183,34 @@ def compute_var_report(
             linear = compute_returns(prices.loc[dates], "simple")
             returns = linear.join(returns, how="inner")
         fixed_income = [_fixed_income_item(p, base, index_provider) for p in bonds]
-        scenarios = [
-            ScenarioItem(name, sum(exposure[key] * change(s) for key, change in changes.items()))
-            for name, s in standard_scenarios(base).items()
-        ]
+        for position in option_positions:
+            spot = position.underlying_price or float(prices[position.underlying].loc[dates[-1]])
+            held = mark_option(position, spot, base.pre)
+            option_items.append(held.item)
+            options[exposure_key(position)] = held
+        option_rates = pd.DataFrame(
+            {key: [_rate(held, s) for s in shocked] for key, held in options.items()},
+            index=pd.DatetimeIndex(dates[1:]),
+        )
+        scenarios = _scenarios(exposure, base, changes, options)
     else:
         returns = compute_returns(prices, "simple")
 
     gross = float(exposure.abs().sum())
     results = []
+    # na aproximacao linear, as variacoes das opcoes sao as mesmas em qualquer prazo
+    by_delta = returns.join(option_returns(options, returns, option_rates, None))
+    by_horizon = {
+        h: returns.join(option_returns(options, returns, option_rates, h)) for h in HORIZONS
+    }
     for method, compute in (
         ("historical", portfolio_historical_var),
         ("parametric", portfolio_parametric_var),
     ):
         for confidence in CONFIDENCES:
             for horizon in HORIZONS:
-                var = compute(portfolio, returns, confidence, horizon)
+                changes = by_horizon[horizon] if method == "historical" else by_delta
+                var = compute(portfolio, changes, confidence, horizon)
                 spread = spread_var(marked, confidence, horizon)
                 total = var.amount + spread
                 results.append(
@@ -180,7 +226,56 @@ def compute_var_report(
         fixed_income=fixed_income,
         credit=[m.item for m in marked],
         scenarios=scenarios,
+        options=option_items,
+        option_var=_option_var(portfolio, by_delta, results) if options else [],
     )
+
+
+def _rate(held: MarkedOption, curves: CurveSet) -> float:
+    return curves.pre.rate(round(held.years * DAYS_PER_YEAR))
+
+
+def _scenarios(
+    exposure: pd.Series,
+    base: CurveSet,
+    changes: dict[str, Callable[[CurveSet], float]],
+    options: dict[str, MarkedOption],
+) -> list[ScenarioItem]:
+    items = []
+    for name, curves in standard_scenarios(base).items():
+        pnl = sum(exposure[key] * change(curves) for key, change in changes.items())
+        pnl += sum(
+            exposure[key] * full_change(held, 0.0, _rate(held, curves))
+            for key, held in options.items()
+        )
+        items.append(ScenarioItem(name, pnl))
+    if options:
+        for name, factor in (("vol_up", 1 + VOL_SHOCK), ("vol_down", 1 - VOL_SHOCK)):
+            pnl = sum(
+                exposure[key] * full_change(held, 0.0, held.rate, factor)
+                for key, held in options.items()
+            )
+            items.append(ScenarioItem(name, pnl))
+    return items
+
+
+def _option_var(
+    portfolio: Portfolio, by_delta: pd.DataFrame, results: list[VarItem]
+) -> list[OptionVarItem]:
+    amounts = {(r.method, r.confidence, r.horizon_days): r.market_amount for r in results}
+    return [
+        OptionVarItem(
+            confidence=confidence,
+            horizon_days=horizon,
+            full_revaluation=amounts["historical", confidence, horizon],
+            delta_historical=portfolio_historical_var(
+                portfolio, by_delta, confidence, horizon
+            ).amount,
+            delta_normal=amounts["parametric", confidence, horizon],
+        )
+        for confidence in CONFIDENCES
+        for horizon in HORIZONS
+    ]
 
 
 def _fixed_income_item(

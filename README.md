@@ -76,12 +76,21 @@ Limites: **o risco de calote do emissor não está no VaR**, e carência, resgat
 
 ## Opções
 
-Os cálculos de preço e das gregas estão prontos, mas **as opções ainda não entram no VaR nem na resposta da API**. Na carteira, uma opção usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
+As opções entram no `POST /portfolio/var`. Na carteira, cada uma usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
 
 - `AMERICAN`: pode ser exercida até o vencimento. É o padrão das calls;
 - `EUROPEAN`: só no vencimento. É o padrão das puts.
 
-Esses padrões seguem o mais comum no mercado brasileiro, mas há exceções: confira a série na sua corretora. A volatilidade é calculada a partir do `price` da própria opção. O modelo não prevê dividendos: supõe que o strike é ajustado quando a empresa paga proventos.
+Esses padrões seguem o mais comum no mercado brasileiro, mas há exceções: confira a série na sua corretora. A volatilidade é calculada a partir do `price` da própria opção. **O preço da ação precisa ser do mesmo momento:** informe-o em `underlying_price`; sem essa coluna, vale o último fechamento. O modelo não prevê dividendos: supõe que o strike é ajustado quando a empresa paga proventos.
+
+No VaR, o tratamento muda com o método:
+
+- **histórico:** o preço da opção é recalculado em cada dia do último ano (reavaliação completa);
+- **paramétrico:** o preço muda em linha reta, por delta e rho (delta-normal).
+
+A lista `option_var` compara os dois com um VaR histórico só com delta e rho. A diferença entre `full_revaluation` e `delta_historical` é o efeito da curvatura das opções. Nos cenários, `vol_up` e `vol_down` mudam a volatilidade de cada opção em 25% do valor dela.
+
+Limites: **a volatilidade e o prazo ficam constantes no VaR**, então o risco de volatilidade aparece só nos cenários. O VaR de 10 dias aplica de uma vez a oscilação de 1 dia multiplicada por raiz de 10. Se o preço de uma put americana é só o ganho de exercer na hora, ela é tratada como já exercida, e `implied_vol` fica vazia.
 
 As gregas valem para a posição inteira e mostram o ganho (+) ou a perda (-) em R$, exceto a gama:
 
