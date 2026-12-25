@@ -1,6 +1,7 @@
 import streamlit as st
 
 from client import ApiError, api
+from limit_form import show_register
 from monitoring import (
     STATUSES,
     history_chart,
@@ -25,7 +26,7 @@ def show_result(limits: dict) -> None:
     if status == "UNAVAILABLE":
         st.error("O VaR foi calculado, mas **os limites não foram verificados**.")
     elif status == "NO_LIMITS":
-        st.info("Nenhum limite cadastrado. O README mostra como criar um em `/api/limits`.")
+        st.info("Nenhum limite cadastrado. Crie um na aba **Cadastro** e calcule de novo.")
     elif not limits["recorded"]:
         st.warning("Este cálculo não foi gravado no histórico.")
         show_usage(limits["items"])
@@ -42,7 +43,7 @@ def show_history() -> None:
     try:
         portfolios = api("GET", "limits/portfolios")
         if not portfolios:
-            st.info("Ainda não há histórico: calcule o VaR com um nome de carteira.")
+            st.info("Ainda não há histórico: crie um limite na aba **Cadastro** e calcule o VaR com um nome de carteira.")
             return
         # abre na carteira que acabou de ser calculada
         recent = st.session_state.get("history_of")
@@ -76,6 +77,10 @@ def show_history() -> None:
 
 
 st.title("Limites")
-if "report" in st.session_state:
-    show_result(st.session_state["report"]["limits"])
-show_history()
+usage, register = st.tabs(["Consumo", "Cadastro"])
+with usage:
+    if "report" in st.session_state:
+        show_result(st.session_state["report"]["limits"])
+    show_history()
+with register:
+    show_register()
