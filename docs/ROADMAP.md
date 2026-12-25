@@ -24,8 +24,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 
 ## Fase 1 - Ações e FIIs
 **Objetivo:** primeiro VaR de ponta a ponta com ativos lineares.
-**Entregáveis:** coleta de preços (yfinance/brapi), retornos, VaR histórico e paramétrico (95%/99%, 1 e 10 dias), covariância, VaR da carteira, endpoint de cálculo.
-- [x] #11 Coleta de preços históricos (engine-python/src/market_risk_engine/market_data.py: YahooPriceProvider testado ao vivo, CsvPriceProvider, CachedPriceProvider)
+**Entregáveis:** coleta de preços (CSV, demonstração ou EODHD), retornos, VaR histórico e paramétrico (95%/99%, 1 e 10 dias), covariância, VaR da carteira, endpoint de cálculo.
+- [x] #11 Preços históricos (market_data.py: CSV do usuário, tickers DEMO fictícios e EODHD com chave própria; o Yahoo saiu porque seus termos proíbem coleta automatizada)
 - [x] #12 Retornos e dados faltantes (returns.py: clean_prices, compute_returns log/simple)
 - [x] #13 VaR histórico (var.py: historical_var; quantil das perdas, 95%/99%, raiz do tempo para 10 dias)
 - [x] #14 VaR paramétrico (var.py: parametric_var; normal, média zero, desvio padrão amostral)

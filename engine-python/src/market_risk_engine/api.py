@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from typing import Annotated
@@ -11,7 +12,13 @@ from market_risk_engine import __version__
 from market_risk_engine.curve_data import CurveSourceError, default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
-from market_risk_engine.market_data import PriceProvider, PriceSourceError, YahooPriceProvider
+from market_risk_engine.market_data import (
+    CsvPriceProvider,
+    EodhdPriceProvider,
+    PriceProvider,
+    PriceRouter,
+    PriceSourceError,
+)
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
@@ -23,8 +30,15 @@ class CsvPayload(BaseModel):
     csv: str
 
 
-def get_price_provider() -> PriceProvider:
-    return YahooPriceProvider()
+class VarPayload(CsvPayload):
+    prices_csv: str | None = None
+    """Precos de acoes e FIIs: coluna `date` e uma por ticker (ver CsvPriceProvider)."""
+
+
+def get_price_provider() -> PriceProvider | None:
+    """Fonte online, usada so nos tickers que nao sao DEMO nem estao no CSV de precos."""
+    key = os.environ.get("EODHD_API_KEY", "").strip()
+    return EodhdPriceProvider(key, default_cache_dir()) if key else None
 
 
 def get_curve_provider() -> TreasuryCurveProvider:
@@ -52,8 +66,8 @@ def validate_portfolio(payload: CsvPayload) -> dict[str, float | int]:
 
 @app.post("/portfolio/var")
 def portfolio_var(
-    payload: CsvPayload,
-    provider: Annotated[PriceProvider, Depends(get_price_provider)],
+    payload: VarPayload,
+    online: Annotated[PriceProvider | None, Depends(get_price_provider)],
     curves: Annotated[TreasuryCurveProvider, Depends(get_curve_provider)],
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
     cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
@@ -62,6 +76,8 @@ def portfolio_var(
     # ate ontem: o preco de hoje ainda pode nao ser o de fechamento
     end = datetime.now(UTC).date() - timedelta(days=1)
     try:
+        csv = CsvPriceProvider(StringIO(payload.prices_csv)) if payload.prices_csv else None
+        provider = PriceRouter(csv, online)
         return compute_var_report(portfolio, provider, end, curves, indexes, cvm)
     except (PriceSourceError, CurveSourceError, IndexSourceError, CvmSourceError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

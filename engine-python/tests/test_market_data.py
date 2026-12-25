@@ -7,7 +7,6 @@ import pytest
 from market_risk_engine.market_data import (
     CachedPriceProvider,
     CsvPriceProvider,
-    YahooPriceProvider,
 )
 from market_risk_engine.returns import clean_prices, compute_returns
 
@@ -77,8 +76,11 @@ def test_csv_and_cached_provider(tmp_path):
     prov = CsvPriceProvider(csv)
     out = prov.get_prices(["AAA"], date(2026, 1, 1), date(2026, 3, 1))
     assert list(out.columns) == ["AAA"]
-    with pytest.raises(KeyError):
-        prov.get_prices(["ZZZ"], date(2026, 1, 1), date(2026, 3, 1))
+    missing = prov.get_prices(["ZZZ"], date(2026, 1, 1), date(2026, 3, 1))
+    assert missing["ZZZ"].isna().all()
+    assert out.index[-1] == pd.Timestamp("2026-02-25")
+    period = prov.get_prices(["AAA"], date(2026, 1, 5), date(2026, 1, 7))
+    assert [d.day for d in period.index] == [5, 6, 7]
 
     calls = []
 
@@ -92,26 +94,6 @@ def test_csv_and_cached_provider(tmp_path):
     b = cached.get_prices(["AAA", "BBB"], date(2026, 1, 1), date(2026, 3, 1))
     assert len(calls) == 1
     pd.testing.assert_frame_equal(a, b, check_freq=False, check_names=False)
-
-
-def test_yahoo_and_csv_include_end_date(monkeypatch, tmp_path):
-    full = _prices()
-    start, end = full.index[2].date(), full.index[10].date()
-
-    def fake_download(symbols, start, end, **kwargs):
-        # yfinance trata `end` como exclusivo
-        px = full[(full.index >= pd.Timestamp(start)) & (full.index < pd.Timestamp(end))]
-        px = px.rename(columns=lambda c: c + ".SA")[symbols]
-        return pd.concat({"Close": px}, axis=1)
-
-    monkeypatch.setattr("yfinance.download", fake_download)
-    csv = tmp_path / "px.csv"
-    full.rename_axis("date").to_csv(csv)
-
-    yahoo = YahooPriceProvider().get_prices(["AAA", "BBB"], start, end)
-    from_csv = CsvPriceProvider(csv).get_prices(["AAA", "BBB"], start, end)
-    assert yahoo.index[-1] == pd.Timestamp(end)
-    pd.testing.assert_frame_equal(yahoo, from_csv, check_freq=False, check_names=False)
 
 
 def test_cache_ignores_files_from_exclusive_end_version(tmp_path):

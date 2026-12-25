@@ -1,5 +1,5 @@
 import math
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from market_risk_engine.api import app, get_price_provider
-from market_risk_engine.market_data import PriceSourceError, YahooPriceProvider
+from market_risk_engine.market_data import PriceSourceError
 
 SAMPLE = Path(__file__).parent / "sample_portfolio.csv"
 HEADER = "asset_type,ticker,quantity,price\n"
@@ -119,25 +119,10 @@ def test_minimum_history_is_enough(provider):
     assert _post(CSV).json()["observations"] == 100
 
 
-def test_price_source_failure_returns_502(monkeypatch):
-    monkeypatch.setattr("yfinance.download", lambda *a, **k: pd.DataFrame())
+def test_price_source_failure_returns_502(provider):
+    def fail(tickers, start, end):
+        raise PriceSourceError("fonte fora do ar")
+
+    provider.get_prices = fail
     resp = _post(CSV)
-    assert resp.status_code == 502 and "Yahoo" in resp.json()["detail"]
-
-    def boom(*args, **kwargs):
-        raise ConnectionError("sem rede")
-
-    monkeypatch.setattr("yfinance.download", boom)
-    with pytest.raises(PriceSourceError, match="sem rede"):
-        YahooPriceProvider().get_prices(["AAA"], date(2026, 1, 1), date(2026, 1, 9))
-
-
-def test_yahoo_keeps_requested_names_and_missing_tickers(monkeypatch):
-    idx = pd.bdate_range("2026-01-01", periods=3)
-    raw = pd.concat({"Close": pd.DataFrame({"BBB.SA": 2.0, "AAA.SA": 1.0}, index=idx)}, axis=1)
-    monkeypatch.setattr("yfinance.download", lambda *a, **k: raw)
-    out = YahooPriceProvider().get_prices(
-        ["AAA.SA", "XXXX99", "BBB"], date(2026, 1, 1), date(2026, 1, 5)
-    )
-    assert list(out.columns) == ["AAA.SA", "XXXX99", "BBB"]
-    assert out["AAA.SA"].eq(1).all() and out["BBB"].eq(2).all() and out["XXXX99"].isna().all()
+    assert resp.status_code == 502 and "fora do ar" in resp.json()["detail"]
