@@ -1,11 +1,17 @@
 package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.com.marketrisk.limit.LimitMonitor;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -33,6 +39,7 @@ class PortfolioControllerTest {
     // folga para a primeira chamada em maquina lenta; so os testes de lentidao reduzem
     private Duration readTimeout = Duration.ofSeconds(20);
     private Duration varReadTimeout = Duration.ofSeconds(20);
+    private final LimitMonitor limits = mock(LimitMonitor.class);
     private ExecutorService executor;
     private HttpServer engine;
 
@@ -42,6 +49,7 @@ class PortfolioControllerTest {
         executor = Executors.newCachedThreadPool();
         engine.setExecutor(executor);
         engine.start();
+        when(limits.addTo(any())).thenAnswer(call -> call.getArgument(0));
     }
 
     @AfterEach
@@ -122,6 +130,23 @@ class PortfolioControllerTest {
         valueAtRisk()
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail").value("sem precos"));
+        verify(limits, never()).addTo(any());
+    }
+
+    @Test
+    void addsTheLimitCheckToTheVarResult() throws Exception {
+        when(limits.addTo(any())).thenReturn("{\"limits\":{}}".getBytes(StandardCharsets.UTF_8));
+        engineResponds("/portfolio/var", 200, "application/json", "{\"observations\":247}");
+        valueAtRisk().andExpect(status().isOk()).andExpect(jsonPath("$.limits").exists());
+    }
+
+    @Test
+    void returns502WhenTheVarResultCannotBeRead() throws Exception {
+        when(limits.addTo(any())).thenThrow(new IOException("invalido"));
+        engineResponds("/portfolio/var", 200, "application/json", "{");
+        valueAtRisk()
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.detail").value("resposta invalida do servico de calculo"));
     }
 
     @Test
@@ -214,7 +239,7 @@ class PortfolioControllerTest {
                 + ":" + engine.getAddress().getPort();
         var controller =
                 new PortfolioController(
-                        url, Duration.ofSeconds(5), readTimeout, varReadTimeout);
+                        url, Duration.ofSeconds(5), readTimeout, varReadTimeout, limits);
         return MockMvcBuilders.standaloneSetup(controller).build()
                 .perform(MockMvcRequestBuilders.post("/api/portfolio/" + operation)
                         .contentType(MediaType.APPLICATION_JSON)
