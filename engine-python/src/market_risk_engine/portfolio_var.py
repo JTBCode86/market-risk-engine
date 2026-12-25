@@ -1,4 +1,4 @@
-"""Covariancia e VaR de uma carteira de acoes, FIIs e renda fixa.
+"""Covariancia e VaR de uma carteira de acoes, FIIs, renda fixa e credito privado.
 
 Segue as convencoes de `var.py`. O percentual e calculado sobre a exposicao bruta (soma dos
 valores absolutos por ticker), que e igual ao valor de mercado quando so ha posicoes compradas.
@@ -12,17 +12,27 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from market_risk_engine.portfolio import AssetType, Portfolio, Position
+from market_risk_engine.portfolio import (
+    CREDIT_TYPES,
+    FIXED_INCOME_TYPES,
+    AssetType,
+    Portfolio,
+    Position,
+)
 from market_risk_engine.var import VarResult, historical_var
 
-SUPPORTED_TYPES = {AssetType.ACAO, AssetType.FII, AssetType.RENDA_FIXA}
+SUPPORTED_TYPES = FIXED_INCOME_TYPES | {AssetType.ACAO, AssetType.FII}
+_CREDIT_TERMS = ("nominal", "coupon_months", "amortization", "rating", "spread")
 
 
 def exposure_key(position: Position) -> str:
-    """Ticker ou, na renda fixa, ticker com vencimento e taxa: ha CDBs com o mesmo ticker."""
-    if position.asset_type != AssetType.RENDA_FIXA:
+    """Ticker ou, na renda fixa e no credito, ticker com o contrato: ha CDBs com o mesmo ticker."""
+    if position.asset_type not in FIXED_INCOME_TYPES:
         return position.ticker
-    parts = (position.ticker, position.maturity, position.index, position.rate)
+    parts = [position.ticker, position.maturity, position.index, position.rate]
+    if position.asset_type in CREDIT_TYPES:
+        terms = position.model_dump(mode="json", include=set(_CREDIT_TERMS), exclude_none=True)
+        parts += [position.asset_type.value, *(f"{k}={terms[k]}" for k in _CREDIT_TERMS if k in terms)]
     return " ".join(str(part) for part in parts if part is not None)
 
 
@@ -34,7 +44,7 @@ def exposures(portfolio: Portfolio) -> pd.Series:
         if p.asset_type not in SUPPORTED_TYPES
     ]
     if unsupported:
-        accepted = "ACAO, FII e RENDA_FIXA"
+        accepted = "ACAO, FII, RENDA_FIXA, DEBENTURE, CRI e CRA"
         raise ValueError(f"VaR disponivel apenas para {accepted}: {', '.join(unsupported)}")
     totals: dict[str, float] = {}
     for p in portfolio.positions:

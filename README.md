@@ -32,7 +32,7 @@ Os dados da B3 são para uso pessoal: não os redistribua.
 
 ## Crédito privado na carteira
 
-Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `maturity`, `rate` e `index`, nas mesmas unidades dos CDBs. Ainda não entram no VaR (Fase 3 em andamento). Colunas opcionais:
+Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `maturity`, `rate` e `index`, nas mesmas unidades dos CDBs. `price` é o preço de mercado, com os juros já corridos. Colunas opcionais:
 
 | Coluna | Significado | Se ficar vazia |
 |---|---|---|
@@ -49,6 +49,15 @@ O spread de cada papel vem da primeira fonte disponível:
 3. a premissa do papel ou do rating.
 
 As premissas de spread ficam em `engine-python/src/market_risk_engine/data/credit_assumptions.csv`. **Os valores que vêm no projeto são só exemplos: revise-os antes de confiar no resultado.** Para usar o seu arquivo, informe o caminho em `MRE_CREDIT_ASSUMPTIONS`. Uma linha com `scope` = `TICKER` vale mais que a do rating.
+
+Em `POST /portfolio/var`, cada resultado traz o total (`amount`) separado em duas partes:
+
+- `market_amount`: ações, FIIs e juros, inclusive os juros do crédito privado;
+- `spread_amount`: alta do spread de crédito, calculada com a oscilação diária das premissas.
+
+As duas partes são somadas, e todos os spreads pioram juntos: é uma escolha conservadora. A lista `credit` mostra, por papel, o spread, a origem dele e as perdas por 0,01 ponto.
+
+Limites: **o risco de calote do emissor não está no VaR**, e carência, resgate antecipado e amortização irregular não são tratados.
 
 ## Roadmap
 
