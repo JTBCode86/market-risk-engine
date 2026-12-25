@@ -40,6 +40,13 @@ Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `matu
 | `coupon_months` | meses entre pagamentos: `1`, `3`, `6`, `12` ou `0` (só no vencimento) | `6` |
 | `amortization` | `BULLET` (principal no vencimento) ou `LINEAR` (parcelas iguais) | `BULLET` |
 | `rating` | rating do papel, para buscar a premissa de spread | `SEM_RATING` |
+| `spread` | spread de mercado ao ano sobre a curva (`0.015` = 1,5%) | escolhido pela ordem abaixo |
+
+O spread de cada papel vem da primeira fonte disponível:
+
+1. a coluna `spread` da carteira;
+2. nas debêntures com `nominal` e pagamentos periódicos, o preço mediano informado pelos fundos à [CVM](https://dados.cvm.gov.br/dataset/fi-doc-cda) (dados abertos, licença ODbL). É um preço de fim de mês, usado só com 5 ou mais registros de fundos e preços próximos entre si;
+3. a premissa do papel ou do rating.
 
 As premissas de spread ficam em `engine-python/src/market_risk_engine/data/credit_assumptions.csv`. **Os valores que vêm no projeto são só exemplos: revise-os antes de confiar no resultado.** Para usar o seu arquivo, informe o caminho em `MRE_CREDIT_ASSUMPTIONS`. Uma linha com `scope` = `TICKER` vale mais que a do rating.
 
