@@ -1,6 +1,7 @@
 """Entrada da interface: painel lateral, comum a todas as telas, e navegacao.
 
-O painel guarda na sessao `portfolio_file` (carteira valida) e `report` (ultimo VaR dela).
+O painel guarda na sessao `portfolio_file` (carteira valida) e `report` (ultimo VaR dela). As telas
+de stress e backtesting guardam `stress` e `backtest`.
 """
 
 import streamlit as st
@@ -57,8 +58,8 @@ def sidebar() -> None:
 
 def forget() -> None:
     """Um resultado nunca fica na tela ao lado de uma carteira que nao e a dele."""
-    st.session_state.pop("portfolio_file", None)
-    st.session_state.pop("report", None)
+    for key in ("portfolio_file", "report", "stress", "backtest"):
+        st.session_state.pop(key, None)
 
 
 def calculate(payload: dict, name: str) -> None:
@@ -72,7 +73,7 @@ def calculate(payload: dict, name: str) -> None:
     st.session_state["report"] = report
     if report["limits"]["recorded"]:
         st.session_state["history_of"] = name
-    st.success("VaR calculado. Veja as telas **VaR** e **Limites**.")
+    st.success("VaR calculado. Veja **VaR**, **Retornos** e **Limites**.")
 
 
 st.set_page_config(page_title="Market Risk Engine", layout="wide")
@@ -80,6 +81,9 @@ page = st.navigation(
     [
         st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
         st.Page("views/var.py", title="VaR", icon=":material/trending_down:"),
+        st.Page("views/retornos.py", title="Retornos", icon=":material/bar_chart:"),
+        st.Page("views/stress.py", title="Stress", icon=":material/bolt:"),
+        st.Page("views/backtesting.py", title="Backtesting", icon=":material/fact_check:"),
         st.Page("views/limites.py", title="Limites", icon=":material/speed:"),
     ]
 )

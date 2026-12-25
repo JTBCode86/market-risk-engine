@@ -28,6 +28,7 @@ from market_risk_engine.fixed_income import (
 from market_risk_engine.greeks import OptionItem
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.market_history import (
+    DailyPnl,
     MarketHistory,
     MarketSources,
     load_history,
@@ -73,6 +74,8 @@ class VarItem:
     cvar: float
     """CVaR (Expected Shortfall): perda media nos casos alem do VaR, com o spread de credito."""
     cvar_pct: float
+    market_cvar: float
+    """Parte de `cvar` sem o spread de credito, como `market_amount`."""
 
 
 @dataclass(frozen=True)
@@ -133,6 +136,8 @@ class VarReport:
     scenarios: list[ScenarioItem]
     options: list[OptionItem]
     option_var: list[OptionVarItem]
+    daily: list[DailyPnl]
+    """Os dias do VaR historico de 1 dia: `market_amount` e `market_cvar` saem deles."""
 
 
 def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) -> VarReport:
@@ -176,8 +181,10 @@ def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) 
                         diversification=alone - total,
                         cvar=cvar,
                         cvar_pct=cvar / gross,
+                        market_cvar=var.cvar,
                     )
                 )
+    daily = by_method["historical"][1][list(exposure.index)] @ exposure
     return VarReport(
         market_value=portfolio.market_value,
         gross_exposure=gross,
@@ -197,6 +204,7 @@ def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) 
         scenarios=_scenarios(exposure, market) if market.base else [],
         options=market.option_items,
         option_var=_option_var(portfolio, by_delta, results) if market.options else [],
+        daily=[DailyPnl(d.date(), float(pnl)) for d, pnl in daily.items()],
     )
 
 

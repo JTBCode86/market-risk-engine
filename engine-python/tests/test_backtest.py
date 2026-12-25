@@ -139,3 +139,18 @@ def test_uses_user_prices_and_reports_errors(market):
     assert _post("ACAO,VALE3,100,60,,,,,,\n", prices_csv=text).status_code == 200
     assert _post(STOCK, prices_csv="x").status_code == 422
     assert _post("ACAO,AAA,0,0,,,,,,\n").status_code == 422
+
+
+def test_daily_series_reproduces_the_exceptions(market):
+    market(500)
+    body = _post("ACAO,AAA,100,10\n").json()
+    assert len(body["daily"]) == body["observations"]
+    rebuilt = [
+        (d["day"], item["method"], item["confidence"], pytest.approx(-d["pnl"]), pytest.approx(var))
+        for item in body["results"]
+        for d, var in zip(body["daily"], item["var"], strict=True)
+        if -d["pnl"] > var
+    ]
+    keys = ("day", "method", "confidence", "loss", "var")
+    assert rebuilt == [tuple(e[k] for k in keys) for e in body["exceptions"]]
+    assert rebuilt

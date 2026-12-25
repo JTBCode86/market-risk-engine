@@ -66,6 +66,13 @@ class MarketHistory:
         )
 
 
+@dataclass(frozen=True)
+class DailyPnl:
+    day: date
+    pnl: float
+    """Resultado em R$ da carteira de hoje com as variacoes daquele dia, sem o spread de credito."""
+
+
 def load_history(
     portfolio: Portfolio, sources: MarketSources, start: date, end: date
 ) -> MarketHistory:

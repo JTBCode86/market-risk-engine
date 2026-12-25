@@ -38,6 +38,9 @@ Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para
 
 - **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
 - **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
+- **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
+- **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
+- **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
 - **Limites:** consumo de cada limite e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
 
 O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
@@ -132,7 +135,7 @@ Limite: **os retornos simulados seguem a distribuição normal**, que subestima 
 
 ## CVaR (Expected Shortfall)
 
-O VaR diz qual perda só é superada em 5% ou 1% dos casos, mas não diz de quanto é a perda quando isso acontece. O CVaR responde: é a **perda média nesses piores casos**. Ele aparece em `cvar` e `cvar_pct` em cada item de `results`, e em `cvar` em cada item de `by_class`.
+O VaR diz qual perda só é superada em 5% ou 1% dos casos, mas não diz de quanto é a perda quando isso acontece. O CVaR responde: é a **perda média nesses piores casos**. Ele aparece em `cvar` e `cvar_pct` em cada item de `results`, e em `cvar` em cada item de `by_class`. A lista `daily` traz o resultado de cada dia usado no VaR histórico, sem o spread de crédito; `market_cvar` é o CVaR também sem ele.
 
 - **Histórico:** média dos piores dias do último ano. A 99% são só 2 ou 3 dias, então o número muda bastante quando um deles sai do período.
 - **Paramétrico e Monte Carlo:** supõem retornos normais e tendem a subestimar perdas extremas.
@@ -166,6 +169,7 @@ O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um
 - `results`: quantas vezes a perda passou do VaR (`exceptions`), quantas eram esperadas (`expected`) e o teste de Kupiec.
 - `kupiec.assessment`: `compatible`, `underestimates_risk` (exceções demais) ou `overestimates_risk` (exceções de menos), com 5% de significância.
 - `exceptions`: o dia, a perda e o VaR de cada exceção.
+- `daily` e `results[].var`: o resultado de cada dia testado e o VaR da véspera, na mesma ordem.
 
 Limites:
 

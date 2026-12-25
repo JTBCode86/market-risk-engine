@@ -19,7 +19,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.stats import chi2, norm
 
-from market_risk_engine.market_history import MarketSources, load_history
+from market_risk_engine.market_history import DailyPnl, MarketSources, load_history
 from market_risk_engine.portfolio import Portfolio
 from market_risk_engine.portfolio_var import exposures
 
@@ -50,6 +50,8 @@ class BacktestItem:
     exceptions: int
     expected: float
     kupiec: KupiecResult
+    var: list[float]
+    """VaR calculado na vespera de cada dia de `daily`, na mesma ordem."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,8 @@ class BacktestReport:
     """Dias usados em cada VaR: 250 ou, com menos de dois anos de dados, metade do que houver."""
     results: list[BacktestItem]
     exceptions: list[BacktestException]
+    daily: list[DailyPnl]
+    """O resultado de cada dia testado."""
 
 
 def compute_backtest(portfolio: Portfolio, sources: MarketSources, end: date) -> BacktestReport:
@@ -109,6 +113,7 @@ def compute_backtest(portfolio: Portfolio, sources: MarketSources, end: date) ->
                     exceptions=len(broken),
                     expected=len(tested) * (1 - confidence),
                     kupiec=kupiec_test(len(tested), len(broken), confidence),
+                    var=limits.tolist(),
                 )
             )
             exceptions += [
@@ -124,6 +129,7 @@ def compute_backtest(portfolio: Portfolio, sources: MarketSources, end: date) ->
         window=window,
         results=results,
         exceptions=exceptions,
+        daily=[DailyPnl(d.date(), -loss) for d, loss in zip(days, tested.tolist(), strict=True)],
     )
 
 
