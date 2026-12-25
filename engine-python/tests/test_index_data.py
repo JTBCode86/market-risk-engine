@@ -7,7 +7,12 @@ from urllib.parse import unquote
 import pytest
 
 from market_risk_engine.business_days import business_days
-from market_risk_engine.index_data import IndexProvider, IndexSourceError
+from market_risk_engine.index_data import (
+    IndexProvider,
+    IndexSourceError,
+    StuckAnswerError,
+    download,
+)
 
 INDEX = {"200006": 1000.0, "202610": 4000.0, "202611": 4040.0}
 
@@ -144,3 +149,22 @@ def test_sgs_404_means_rate_not_published(tmp_path, monkeypatch):
         IndexProvider(tmp_path).lft_vna(date(2026, 12, 23))
     with pytest.raises(IndexSourceError, match="falha ao baixar"):
         IndexProvider(tmp_path).ntnb_vna(date(2026, 12, 15))
+
+
+def test_selic_survives_an_answer_stuck_at_the_source(tmp_path, monkeypatch):
+    def not_modified(url, timeout):
+        raise HTTPError(url, 304, "Not Modified", None, None)
+
+    monkeypatch.setattr("market_risk_engine.index_data.urlopen", not_modified)
+    with pytest.raises(StuckAnswerError):
+        download("https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados")
+
+    sources, day = FakeSources(), date(2026, 12, 23)
+    expected = IndexProvider(tmp_path / "a", sources).lft_vna(day)
+
+    def answer(url):
+        if "dataInicial=03/07/2000" in url or "dataInicial=02/07/2000" in url:
+            raise StuckAnswerError("304")
+        return sources(url)
+
+    assert IndexProvider(tmp_path / "b", answer).lft_vna(day) == expected

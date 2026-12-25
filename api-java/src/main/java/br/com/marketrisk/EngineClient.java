@@ -1,0 +1,109 @@
+package br.com.marketrisk;
+
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+
+/** Chama o servico de calculo (engine-python) e devolve a resposta dele, inclusive os erros. */
+@Component
+public class EngineClient {
+
+    private static final Logger log = LoggerFactory.getLogger(EngineClient.class);
+
+    private final RestClient quick;
+    /** Espera maior, para o que busca dados em fontes externas. */
+    private final RestClient slow;
+
+    public EngineClient(
+            @Value("${engine.url}") String url,
+            @Value("${engine.connect-timeout}") Duration connectTimeout,
+            @Value("${engine.read-timeout}") Duration readTimeout,
+            @Value("${engine.var-read-timeout}") Duration slowReadTimeout) {
+        var http = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        this.quick = client(http, url, readTimeout);
+        this.slow = client(http, url, slowReadTimeout);
+    }
+
+    private static RestClient client(HttpClient http, String url, Duration readTimeout) {
+        var factory = new JdkClientHttpRequestFactory(http);
+        factory.setReadTimeout(readTimeout);
+        return RestClient.builder().baseUrl(url).requestFactory(factory).build();
+    }
+
+    ResponseEntity<byte[]> post(String path, Map<String, String> payload) {
+        return call(quick.post().uri(path).body(payload));
+    }
+
+    ResponseEntity<byte[]> postSlow(String path, Map<String, String> payload) {
+        return call(slow.post().uri(path).body(payload));
+    }
+
+    ResponseEntity<byte[]> getSlow(String path) {
+        return call(slow.get().uri(path));
+    }
+
+    private static ResponseEntity<byte[]> call(RestClient.RequestHeadersSpec<?> request) {
+        try {
+            ResponseEntity<byte[]> response = request.retrieve().toEntity(byte[].class);
+            return forward(response.getStatusCode(), response.getHeaders(), response.getBody());
+        } catch (HttpStatusCodeException e) {
+            return forward(e.getStatusCode(), e.getResponseHeaders(), e.getResponseBodyAsByteArray());
+        } catch (ResourceAccessException e) {
+            log.warn("Falha ao chamar o engine: {}", e.getMessage());
+            return isReadTimeout(e)
+                    ? error(HttpStatus.GATEWAY_TIMEOUT, "servico de calculo demorou para responder")
+                    : error(HttpStatus.SERVICE_UNAVAILABLE, "servico de calculo indisponivel");
+        }
+    }
+
+    /** Timeout de conexao nao conta: nesse caso o engine esta indisponivel, e nao lento. */
+    private static boolean isReadTimeout(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof HttpConnectTimeoutException) {
+                return false;
+            }
+            // o Spring usa TimeoutException dentro de um IOException; o JDK, HttpTimeoutException
+            if (t instanceof TimeoutException || t instanceof HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Repassa os bytes, o Content-Type e o nome do arquivo sem converter, preservando os acentos. */
+    private static ResponseEntity<byte[]> forward(
+            HttpStatusCode status, HttpHeaders headers, byte[] body) {
+        MediaType type = headers == null ? null : headers.getContentType();
+        String file = headers == null ? null : headers.getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        var response = ResponseEntity.status(status)
+                .contentType(type == null ? MediaType.APPLICATION_JSON : type);
+        if (file != null) {
+            response.header(HttpHeaders.CONTENT_DISPOSITION, file);
+        }
+        return response.body(body);
+    }
+
+    /** Mesmo formato de erro do engine (FastAPI): {"detail": "..."}. */
+    static ResponseEntity<byte[]> error(HttpStatus status, String detail) {
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"detail\":\"%s\"}".formatted(detail).getBytes(StandardCharsets.UTF_8));
+    }
+}

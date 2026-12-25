@@ -5,7 +5,7 @@ from charts import HELPS_COLOR, HURTS_COLOR, value_bars
 from stress_report import EFFECTS, scenario_table
 
 EXAMPLE = (UI / "carteira_demo.csv").read_text(encoding="utf-8")
-PAGES = ["sobre", "carteira", "var", "retornos", "stress", "backtesting", "limites"]
+PAGES = ["sobre", "mercado", "carteira", "var", "retornos", "stress", "backtesting", "limites"]
 PORTFOLIO = {"payload": {"csv": "x"}, "name": "Minha", "summary": {}}
 
 
@@ -14,7 +14,7 @@ def button(app, key=None, label=None):
 
 
 def test_the_example_is_one_click_away_on_every_page(api):
-    for page in PAGES[1:-1]:
+    for page in PAGES[2:-1]:
         app = run()
         app.switch_page(f"views/{page}.py").run()
         button(app, "example_here").click().run()
@@ -63,6 +63,7 @@ def test_the_page_offers_the_calculation_it_needs(api, page):
 
 def test_every_page_links_to_its_neighbours(api):
     api.answers["portfolio/validate"]["items"] = [position()]
+    api.answers["market/indicators"] = {"indicators": [], "missing": []}
     links = []
     for page in PAGES:
         app = run()
@@ -71,8 +72,9 @@ def test_every_page_links_to_its_neighbours(api):
         labels = [link.proto.label for link in app.get("page_link")]
         links.append([label for label in labels if not label.startswith("Ver em")])
     assert links == [
-        ["Próxima: Carteira"],
-        ["Anterior: Sobre", "Próxima: VaR"],
+        ["Próxima: Mercado"],
+        ["Anterior: Sobre", "Próxima: Carteira"],
+        ["Anterior: Mercado", "Próxima: VaR"],
         ["Anterior: Carteira", "Próxima: Retornos"],
         ["Anterior: VaR", "Próxima: Stress"],
         ["Anterior: Retornos", "Próxima: Backtesting"],

@@ -94,6 +94,7 @@ st.set_page_config(page_title="Market Risk Engine", page_icon=":material/monitor
 menu = {
     "Início": [
         st.Page("views/sobre.py", title="Sobre", icon=":material/info:"),
+        st.Page("views/mercado.py", title="Mercado", icon=":material/public:"),
         st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
     ],
     "Risco": [

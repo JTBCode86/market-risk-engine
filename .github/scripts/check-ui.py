@@ -1,12 +1,13 @@
 """Usa todas as telas com a API de verdade, dentro da imagem da interface.
 
 Os testes de `ui/tests` usam uma API falsa. Aqui, um campo que mude de nome na API ou um arquivo que
-falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios: nada depende da internet.
+falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios; so a tela Mercado usa a
+internet, e uma fonte fora do ar nao reprova.
 """
 
 import os
 
-from client import api
+from client import ApiError, api
 from formatting import number
 from streamlit.testing.v1 import AppTest
 
@@ -33,8 +34,20 @@ def click(app: AppTest, label: str, page: str) -> AppTest:
     return check(app.run(), f"{page}: {label}")
 
 
+def check_market() -> None:
+    """Com o Banco Central ou o IBGE fora do ar, a tela avisa; outro erro reprova."""
+    try:
+        market = api("GET", "market/indicators", timeout=150)
+    except ApiError as error:
+        assert error.status == 502, error
+        print(f"aviso: indicadores fora do ar: {error}")
+        return
+    assert len(view("mercado", {}).metric) == 5 - len(market["missing"])
+
+
 def main() -> None:
     assert os.path.exists(".streamlit/config.toml"), "a imagem esta sem o tema"
+    check_market()
     limits = click_limit("Criar", amount=1.0)
     assert "Limite criado" in limits.success[0].value
 

@@ -38,13 +38,17 @@ class IndexSourceError(RuntimeError):
     """IBGE ou BCB falhou, mudou o formato ou ainda nao publicou o dado."""
 
 
+class StuckAnswerError(IndexSourceError):
+    """O BCB respondeu 304 (nada mudou) a um pedido comum, defeito que se repete naquele periodo."""
+
+
 class IndexProvider:
     """Busca os indices e guarda em `cache_dir` o que ja foi publicado."""
 
     def __init__(self, cache_dir: str | Path, fetch: Callable[[str], bytes] | None = None):
         self._dir = Path(cache_dir)
         self._dir.mkdir(parents=True, exist_ok=True)
-        self._fetch = fetch or _download
+        self._fetch = fetch or download
 
     def ntnb_vna(self, ref_date: date) -> float:
         """VNA da NTN-B: IPCA ate o ultimo dia 15 e, depois dele, pro rata por dia util.
@@ -96,7 +100,7 @@ class IndexProvider:
         return _read_json(path)
 
     def _download_ipca(self) -> str:
-        data = _parse_json(self._fetch(_IPCA_URL), "IBGE")
+        data = parse_json(self._fetch(_IPCA_URL), "IBGE")
         try:
             series = data[0]["resultados"][0]["series"][0]["serie"]
             index = {month: float(value) for month, value in series.items()}
@@ -119,7 +123,7 @@ class IndexProvider:
                 f"Indicador eq 'IPCA' and DataReferencia eq '{month:%m/%Y}' "
                 f"and baseCalculo eq 0 and Data le '{ref_date}'"
             )
-            data = _parse_json(self._fetch(_FOCUS_URL + quote(condition)), "Focus")
+            data = parse_json(self._fetch(_FOCUS_URL + quote(condition)), "Focus")
             try:
                 median = float(data["value"][0]["Mediana"])
             except (LookupError, TypeError, ValueError) as exc:
@@ -151,7 +155,7 @@ class IndexProvider:
             start = next_day(rates)
             while start <= last_needed:
                 end = min(date(start.year + _SGS_MAX_YEARS, 12, 31), last_needed)
-                rows = _parse_json(self._fetch(_SELIC_URL.format(start=start, end=end)), "BCB")
+                rows = parse_json(fetch_period(self._fetch, _SELIC_URL, start, end), "BCB")
                 try:
                     for row in rows:
                         day = datetime.strptime(row["data"], "%d/%m/%Y").date()
@@ -166,7 +170,17 @@ class IndexProvider:
         return stored()
 
 
-def _download(url: str) -> bytes:
+def fetch_period(fetch: Callable[[str], bytes], url: str, start: date, end: date) -> bytes:
+    """Pede de `start` a `end`; se a resposta estiver presa no BCB, comeca um ou dois dias antes."""
+    for extra in (0, 1):
+        try:
+            return fetch(url.format(start=start - timedelta(days=extra), end=end))
+        except StuckAnswerError:
+            pass
+    return fetch(url.format(start=start - timedelta(days=2), end=end))
+
+
+def download(url: str) -> bytes:
     try:
         with urlopen(url, timeout=30) as response:
             return response.read()
@@ -174,12 +188,14 @@ def _download(url: str) -> bytes:
         # o SGS responde 404 quando nao ha taxa no periodo pedido
         if exc.code == 404 and "bcdata.sgs" in url:
             return b"[]"
+        if exc.code == 304:
+            raise StuckAnswerError(f"falha ao baixar indices: {exc}") from exc
         raise IndexSourceError(f"falha ao baixar indices: {exc}") from exc
     except OSError as exc:
         raise IndexSourceError(f"falha ao baixar indices: {exc}") from exc
 
 
-def _parse_json(content: bytes, source: str):
+def parse_json(content: bytes, source: str):
     try:
         return json.loads(content)
     except ValueError as exc:
