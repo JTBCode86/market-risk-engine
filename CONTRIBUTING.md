@@ -19,5 +19,6 @@ A branch `main` é protegida. Nenhuma alteração vai direto para ela.
 
 ## Ambiente local
 - `docker compose up -d --build` sobe todos os serviços.
+- `docker-compose.release.yml` roda as imagens publicadas pelo CI. O check `docker` constrói as imagens e confere se os três serviços funcionam juntos.
 - Python: `cd engine-python && pip install -e ".[dev]" && ruff check . && pytest`
 - Java: build e testes rodam no `api-java/Dockerfile` ou com JDK 21 (`mvn verify`).
