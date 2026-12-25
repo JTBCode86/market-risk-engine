@@ -43,11 +43,13 @@ def standard_scenarios(curves: CurveSet, size: float = SHOCK_SIZE) -> dict[str, 
     }
 
 
-def historical_scenarios(history: Sequence[CurveSet]) -> list[CurveSet]:
-    """Aplica a ultima curva as variacoes entre datas seguidas, por prazo constante."""
+def historical_scenarios(
+    history: Sequence[CurveSet], base: CurveSet | None = None
+) -> list[CurveSet]:
+    """Aplica a `base` (padrao: a ultima curva) as variacoes entre datas, por prazo constante."""
     if len(history) < 2:
         raise ValueError("sao necessarias curvas de pelo menos 2 datas")
-    base = history[-1]
+    base = base or history[-1]
     levels = {
         "di": _levels([c.di.rate for c in history], [c.di for c in history], base.di),
         "ipca": _levels([c.ipca.rate for c in history], [c.ipca for c in history], base.ipca),

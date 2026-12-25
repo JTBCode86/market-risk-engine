@@ -1,0 +1,198 @@
+"""Curvas pre e IPCA montadas com as taxas do Tesouro Direto.
+
+Fonte: Tesouro Transparente, dados abertos com licenca ODbL. As taxas sao as da manha. Nao ha
+curva DI aberta: `di` repete a prefixada do Tesouro, que difere do DI pelo premio dos titulos.
+"""
+
+from __future__ import annotations
+
+import io
+import time
+import uuid
+from collections.abc import Callable, Iterable
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.request import urlopen
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import brentq
+
+from market_risk_engine.bonds import Bond, BondType
+from market_risk_engine.business_days import business_days
+from market_risk_engine.curve_data import CurveSet, CurveSourceError
+from market_risk_engine.curves import DAYS_PER_YEAR, Curve
+
+TESOURO_URL = (
+    "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
+    "resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
+)
+MAX_LOOKBACK_DAYS = 10
+# perto do vencimento a taxa anual oscila muito com variacoes minimas de preco
+MIN_BUSINESS_DAYS = 21
+# o arquivo e publicado uma vez por dia
+_REFRESH_SECONDS = 6 * 3600
+
+_KINDS = {
+    "Tesouro Prefixado": BondType.LTN,
+    "Tesouro Prefixado com Juros Semestrais": BondType.NTN_F,
+    "Tesouro IPCA+": BondType.NTN_B_PRINCIPAL,
+    "Tesouro IPCA+ com Juros Semestrais": BondType.NTN_B,
+}
+# em cada curva, o titulo sem cupom vem antes: no mesmo vencimento, vale ele
+_CURVES = {
+    "pre": (BondType.LTN, BondType.NTN_F),
+    "ipca": (BondType.NTN_B_PRINCIPAL, BondType.NTN_B),
+}
+Quotes = dict[Bond, float]
+
+
+class TreasuryCurveProvider:
+    """Baixa o arquivo do Tesouro e guarda em `cache_dir` so as taxas usadas nas curvas."""
+
+    def __init__(self, cache_dir: str | Path, fetch: Callable[[], bytes] | None = None):
+        self._path = Path(cache_dir) / "tesouro_direto.csv"
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._fetch = fetch or _download
+
+    def get_curves(self, day: date) -> CurveSet:
+        """Curvas de `day` ou do ultimo dia anterior com taxas; confira a data em `ref_date`."""
+        quotes = self._quotes(day - timedelta(days=MAX_LOOKBACK_DAYS), day)
+        last = max(quotes)
+        return build_curves(last, quotes[last])
+
+    def get_history(self, start: date, end: date) -> list[CurveSet]:
+        """Curvas de cada dia entre `start` e `end`, todas com os mesmos titulos.
+
+        Sem isso, a estreia ou o vencimento de um titulo pareceria uma variacao de juros. Por
+        isso a ultima curva pode ter menos vertices que a de `get_curves`.
+        """
+        quotes = self._quotes(start, end)
+        common = set.intersection(*(set(q) for q in quotes.values()))
+        return [
+            build_curves(day, {bond: rate for bond, rate in quotes[day].items() if bond in common})
+            for day in sorted(quotes)
+        ]
+
+    def _quotes(self, start: date, end: date) -> dict[date, Quotes]:
+        table = self._table(end)
+        table = table[(table["day"] >= start.isoformat()) & (table["day"] <= end.isoformat())]
+        result: dict[date, Quotes] = {}
+        for text, rows in table.groupby("day"):
+            day = date.fromisoformat(text)
+            quotes = {
+                Bond(BondType(kind), date.fromisoformat(maturity)): rate
+                for kind, maturity, rate in zip(
+                    rows["kind"], rows["maturity"], rows["rate"], strict=True
+                )
+            }
+            quotes = {
+                bond: rate
+                for bond, rate in quotes.items()
+                if business_days(day, bond.maturity) >= MIN_BUSINESS_DAYS
+            }
+            if all(any(b.kind in kinds for b in quotes) for kinds in _CURVES.values()):
+                result[day] = quotes
+        if not result or max(result) < end - timedelta(days=MAX_LOOKBACK_DAYS):
+            raise CurveSourceError(
+                f"o Tesouro nao tem taxas nos {MAX_LOOKBACK_DAYS} dias ate {end}"
+            )
+        return result
+
+    def _table(self, end: date) -> pd.DataFrame:
+        cached = pd.read_csv(self._path) if self._path.exists() else None
+        if cached is not None:
+            recent = time.time() - self._path.stat().st_mtime < _REFRESH_SECONDS
+            if recent or cached["day"].max() >= end.isoformat():
+                return cached
+        try:
+            table = parse_treasury_file(self._fetch())
+        except CurveSourceError:
+            # os dados guardados ainda servem se forem recentes; `_quotes` confere
+            if cached is None:
+                raise
+            return cached
+        temporary = self._path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        table.to_csv(temporary, index=False)
+        temporary.replace(self._path)
+        return table
+
+
+def parse_treasury_file(content: bytes) -> pd.DataFrame:
+    """Taxas de venda (as do PU base) por dia e titulo, em decimal."""
+    try:
+        rows = pd.read_csv(io.BytesIO(content), sep=";", decimal=",", encoding="latin-1")
+        rows = rows[rows["Tipo Titulo"].isin(_KINDS) & (rows["PU Base Manha"] > 0)]
+        table = pd.DataFrame(
+            {
+                "day": _iso(rows["Data Base"]),
+                "kind": rows["Tipo Titulo"].map(lambda name: _KINDS[name].value),
+                "maturity": _iso(rows["Data Vencimento"]),
+                "rate": (rows["Taxa Venda Manha"].astype(float) / 100).round(8),
+            }
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise CurveSourceError(f"arquivo inesperado do Tesouro: {exc}") from exc
+    if table.empty or table.isna().any(axis=None):
+        raise CurveSourceError("arquivo do Tesouro sem as taxas esperadas")
+    return table.sort_values(["day", "kind", "maturity"], ignore_index=True)
+
+
+def build_curves(day: date, quotes: Quotes) -> CurveSet:
+    pre = _bootstrap("pre", day, quotes)
+    di = Curve("di", day, pre.business_days, pre.rates)
+    return CurveSet(day, di=di, pre=pre, ipca=_bootstrap("ipca", day, quotes))
+
+
+def _bootstrap(name: str, day: date, quotes: Quotes) -> Curve:
+    """Acha, um vencimento por vez, a taxa sem cupom que reproduz o preco de cada titulo."""
+    chosen: dict[date, Bond] = {}
+    for kind in _CURVES[name]:
+        for bond in quotes:
+            if bond.kind is kind:
+                chosen.setdefault(bond.maturity, bond)
+    if not chosen:
+        raise CurveSourceError(f"sem titulos do Tesouro para a curva {name} em {day}")
+    days, logs = [0.0], [0.0]
+    for maturity in sorted(chosen):
+        bond = chosen[maturity]
+        terms, amounts = _flows(bond, day)
+        rate = quotes[bond]
+        end = terms[-1]
+        log = end / DAYS_PER_YEAR * np.log1p(rate)
+        if len(terms) > 1:
+            price = (amounts * (1 + rate) ** (-terms / DAYS_PER_YEAR)).sum()
+            log = _solve(price, terms, amounts, days, logs, log)
+        days.append(end)
+        logs.append(log)
+    rates = np.expm1(np.array(logs[1:]) * DAYS_PER_YEAR / np.array(days[1:]))
+    return Curve(name, day, tuple(int(d) for d in days[1:]), tuple(rates.tolist()))
+
+
+def _solve(price, terms, amounts, days, logs, guess) -> float:
+    def difference(log: float) -> float:
+        factors = np.exp(-np.interp(terms, [*days, terms[-1]], [*logs, log]))
+        return float((amounts * factors).sum() - price)
+
+    try:
+        return float(brentq(difference, guess - 1, guess + 1, xtol=1e-12))
+    except ValueError as exc:
+        raise CurveSourceError("taxas do Tesouro incoerentes entre si") from exc
+
+
+def _flows(bond: Bond, day: date) -> tuple[np.ndarray, np.ndarray]:
+    flows = bond.cash_flows(day)
+    terms = np.array([business_days(day, end) for end, _ in flows], dtype=float)
+    return terms, np.array([amount for _, amount in flows])
+
+
+def _iso(column: Iterable[str]) -> pd.Series:
+    return pd.to_datetime(column, format="%d/%m/%Y").dt.strftime("%Y-%m-%d")
+
+
+def _download() -> bytes:
+    try:
+        with urlopen(TESOURO_URL, timeout=45) as response:
+            return response.read()
+    except OSError as exc:  # inclui URLError, HTTPError e timeout
+        raise CurveSourceError(f"falha ao baixar as taxas do Tesouro: {exc}") from exc

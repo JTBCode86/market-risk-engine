@@ -41,7 +41,6 @@ class FakeCvm:
 def curves(monkeypatch):
     monkeypatch.delenv("MRE_CREDIT_ASSUMPTIONS", raising=False)
     fake = FakeCurves()
-    fake.get_curves = lambda day: next(c for c in fake.get_history(0, 0) if c.ref_date == day)
     fake.stocks = FakePrices(fake.dates)
     fake.cvm = FakeCvm()
     app.dependency_overrides[get_curve_provider] = lambda: fake

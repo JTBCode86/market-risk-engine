@@ -1,7 +1,7 @@
 """Compara precos e variacoes da renda fixa com os precos oficiais do Tesouro Direto.
 
-Exige as curvas no cache (python -m market_risk_engine.curve_data). Fonte dos precos: Tesouro
-Transparente, licenca ODbL. Resultados comentados em docs/VALIDACAO_FASE2.md.
+Fonte: Tesouro Transparente, licenca ODbL. As curvas vem das mesmas taxas: a comparacao de
+variacoes mede so o erro de montar a curva. Resultados comentados em docs/VALIDACAO_FASE2.md.
 """
 
 from __future__ import annotations
@@ -14,13 +14,10 @@ from urllib.request import urlopen
 import numpy as np
 
 from market_risk_engine.bonds import Bond, BondType, price_from_curves, price_from_rate
-from market_risk_engine.curve_data import B3CurveProvider, default_cache_dir
+from market_risk_engine.curve_data import default_cache_dir
 from market_risk_engine.index_data import IndexProvider
+from market_risk_engine.treasury_curves import TESOURO_URL, TreasuryCurveProvider
 
-TESOURO_URL = (
-    "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
-    "resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
-)
 KINDS = {
     "Tesouro Prefixado": BondType.LTN,
     "Tesouro Prefixado com Juros Semestrais": BondType.NTN_F,
@@ -34,7 +31,7 @@ def main() -> None:
     end = date.today() - timedelta(days=1)
     start = end - timedelta(days=365)
     official = load_official(start, end)
-    history = B3CurveProvider(default_cache_dir()).get_history(start, end)
+    history = TreasuryCurveProvider(default_cache_dir()).get_history(start, end)
     compare_prices(official, IndexProvider(default_cache_dir()))
     for horizon in (1, 10):
         compare_changes(official, {c.ref_date: c for c in history}, horizon)
@@ -79,7 +76,11 @@ def compare_changes(official, curves, horizon: int) -> None:
         common = sorted(days.keys() & curves.keys())
         if bond.kind is BondType.LFT or len(common) < 200:
             continue
-        values = {d: price_from_curves(bond, curves[d], vna=1.0) for d in common}
+        try:
+            values = {d: price_from_curves(bond, curves[d], vna=1.0) for d in common}
+        except ValueError:  # titulo novo, mais longo que a curva comum ao periodo
+            print(f"  {bond.kind.value:16} {bond.maturity} fora da curva")
+            continue
         model, real = [], []
         for before, after in zip(common, common[horizon:], strict=False):
             if len(bond.cash_flows(before)) == len(bond.cash_flows(after)):
