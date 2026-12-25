@@ -40,7 +40,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #18 Precificação por fluxo de caixa (bonds.py: títulos públicos, conferidos com preços do Tesouro Direto; deposits.py: CDB, LCI e LCA sem risco de crédito; business_days.py; index_data.py: IPCA, Selic e Focus)
 - [x] #19 DV01 e duration (rate_risk.py: Macaulay, modificada e DV01 pela taxa do título; DV01 pelas curvas; taxa implícita no preço)
 - [x] #20 Choques na curva e VaR (shocks.py: cenários paralelos, inclinação, achatamento e borboleta; fixed_income.py; RENDA_FIXA entra em POST /portfolio/var, com marcação a mercado, DV01, duration e cenários)
-- [ ] #21 Testes e validação
+- [x] #21 Testes e validação (docs/VALIDACAO_FASE2.md; engine-python/scripts/validate_fixed_income.py)
 **Pronto quando:** títulos públicos e CDB/LCI/LCA são marcados a mercado e entram no VaR da carteira.
 
 ## Fase 3 - Crédito Privado
