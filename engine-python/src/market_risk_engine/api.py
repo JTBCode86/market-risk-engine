@@ -24,7 +24,7 @@ from market_risk_engine.market_data import (
     PriceSourceError,
 )
 from market_risk_engine.market_history import MarketSources
-from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
+from market_risk_engine.portfolio import Portfolio, PortfolioValidationError, Position
 from market_risk_engine.preload import background_preload
 from market_risk_engine.report_content import RiskReport, compute_report
 from market_risk_engine.report_excel import render_excel
@@ -65,6 +65,13 @@ class StressPayload(VarPayload):
     """Cenarios extras: coluna `name` e uma por choque (ver StressScenario)."""
 
 
+class PortfolioSummary(BaseModel):
+    positions: int
+    market_value: float
+    items: list[Position]
+    """As posicoes na ordem do arquivo."""
+
+
 def get_price_provider() -> PriceProvider | None:
     """Fonte online, usada so nos tickers que nao sao DEMO nem estao no CSV de precos."""
     key = os.environ.get("EODHD_API_KEY", "").strip()
@@ -89,9 +96,13 @@ def health() -> dict[str, str]:
 
 
 @app.post("/portfolio/validate")
-def validate_portfolio(payload: CsvPayload) -> dict[str, float | int]:
+def validate_portfolio(payload: CsvPayload) -> PortfolioSummary:
     portfolio = _parse(payload)
-    return {"positions": len(portfolio.positions), "market_value": portfolio.market_value}
+    return PortfolioSummary(
+        positions=len(portfolio.positions),
+        market_value=portfolio.market_value,
+        items=portfolio.positions,
+    )
 
 
 def get_sources(

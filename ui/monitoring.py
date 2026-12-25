@@ -3,35 +3,16 @@
 import altair as alt
 import pandas as pd
 
+from formatting import CLASSES, brl, percent
+
 TIMEZONE = "America/Sao_Paulo"
 STATUSES = {"OK": "✓ Dentro", "WARNING": "▲ Atenção", "BREACHED": "✕ Estourado"}
 STATUS_COLORS = {"OK": "#0aac23", "WARNING": "#fbb315", "BREACHED": "#dc3c3d"}
-SCOPES = {
-    "PORTFOLIO": "Carteira",
-    "ACAO": "Ações",
-    "FII": "FIIs",
-    "OPCAO": "Opções",
-    "CRI": "CRI",
-    "CRA": "CRA",
-    "DEBENTURE": "Debêntures",
-    "RENDA_FIXA": "Renda fixa",
-}
+SCOPES = {"PORTFOLIO": "Carteira"} | CLASSES
 METHODS = {"historical": "histórico", "parametric": "paramétrico", "monte_carlo": "Monte Carlo"}
 # acima disso a barra para de crescer, para um limite estourado nao esmagar os outros
 MAX_BAR = 1.5
 VAR_COLOR, LIMIT_COLOR = "#338ced", "#808080"
-
-
-def brl(value: float) -> str:
-    return "R$ " + _swap(f"{value:,.2f}")
-
-
-def percent(value: float) -> str:
-    return _swap(f"{value * 100:,.1f}") + "%"
-
-
-def _swap(number: str) -> str:
-    return number.translate(str.maketrans(",.", ".,"))
 
 
 def usage_table(items: list[dict]) -> pd.DataFrame:
