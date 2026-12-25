@@ -22,7 +22,7 @@ from market_risk_engine.credit_var import (
     mark_holding,
     spread_var,
 )
-from market_risk_engine.curve_data import B3CurveProvider, CurveSet
+from market_risk_engine.curve_data import CurveSet
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.fixed_income import (
     instrument_from_position,
@@ -41,6 +41,7 @@ from market_risk_engine.portfolio_var import (
 from market_risk_engine.rate_risk import BASIS_POINT, curve_dv01
 from market_risk_engine.returns import clean_prices, compute_returns
 from market_risk_engine.shocks import historical_scenarios, standard_scenarios
+from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
 CONFIDENCES = (0.95, 0.99)
 HORIZONS = (1, 10)
@@ -100,7 +101,7 @@ def compute_var_report(
     portfolio: Portfolio,
     provider: PriceProvider,
     end: date,
-    curve_provider: B3CurveProvider,
+    curve_provider: TreasuryCurveProvider,
     index_provider: IndexProvider,
     cvm_provider: CvmPriceProvider,
 ) -> VarReport:
@@ -132,10 +133,12 @@ def compute_var_report(
             raise ValueError(f"historico insuficiente (minimo {MIN_PRICES} datas): {len(dates)}")
         # mesmas datas para todos: cada variacao cobre o mesmo periodo
         curves = [history[d] for d in dates]
-        shocked = historical_scenarios(curves)
-        marked = [mark_holding(h, curves[-1], marker, index_provider) for h in held_credit]
+        # a base usa todos os titulos do dia; as variacoes, so os presentes no ano inteiro
+        base = curve_provider.get_curves(curves[-1].ref_date)
+        shocked = historical_scenarios(curves, base)
+        marked = [mark_holding(h, base, marker, index_provider) for h in held_credit]
         changes = {
-            key: partial(relative_change, instrument, curves[-1])
+            key: partial(relative_change, instrument, base)
             for key, instrument in instruments.items()
         } | {m.key: m.relative_change for m in marked}
         returns = pd.DataFrame(
@@ -145,10 +148,10 @@ def compute_var_report(
         if tickers:
             linear = compute_returns(prices.loc[dates], "simple")
             returns = linear.join(returns, how="inner")
-        fixed_income = [_fixed_income_item(p, curves[-1], index_provider) for p in bonds]
+        fixed_income = [_fixed_income_item(p, base, index_provider) for p in bonds]
         scenarios = [
             ScenarioItem(name, sum(exposure[key] * change(s) for key, change in changes.items()))
-            for name, s in standard_scenarios(curves[-1]).items()
+            for name, s in standard_scenarios(base).items()
         ]
     else:
         returns = compute_returns(prices, "simple")

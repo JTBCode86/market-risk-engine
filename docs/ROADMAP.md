@@ -36,7 +36,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 2 - Renda Fixa
 **Objetivo:** risco de taxa de juros.
 **Entregáveis:** curvas DI/pré/IPCA, precificação por fluxo de caixa (pré, pós, IPCA), DV01 e duration, choques paralelos e não paralelos, VaR de renda fixa.
-- [x] #17 Curvas DI, pré e IPCA (curves.py: flat forward 252, sem extrapolar; curve_data.py: arquivo diário TaxaSwap da B3, com cache fora do Git; pré só até a última LTN)
+- [x] #17 Curvas pré e IPCA (curves.py: flat forward 252, sem extrapolar; treasury_curves.py: taxas do Tesouro Direto, dados abertos, com cache fora do Git; a curva pré também faz o papel da DI)
 - [x] #18 Precificação por fluxo de caixa (bonds.py: títulos públicos, conferidos com preços do Tesouro Direto; deposits.py: CDB, LCI e LCA sem risco de crédito; business_days.py; index_data.py: IPCA, Selic e Focus)
 - [x] #19 DV01 e duration (rate_risk.py: Macaulay, modificada e DV01 pela taxa do título; DV01 pelas curvas; taxa implícita no preço)
 - [x] #20 Choques na curva e VaR (shocks.py: cenários paralelos, inclinação, achatamento e borboleta; fixed_income.py; RENDA_FIXA entra em POST /portfolio/var, com marcação a mercado, DV01, duration e cenários)

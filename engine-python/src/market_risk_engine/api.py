@@ -8,11 +8,12 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from market_risk_engine import __version__
-from market_risk_engine.curve_data import B3CurveProvider, CurveSourceError, default_cache_dir
+from market_risk_engine.curve_data import CurveSourceError, default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
 from market_risk_engine.market_data import PriceProvider, PriceSourceError, YahooPriceProvider
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
+from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
 
 app = FastAPI(title="market-risk-engine", version=__version__)
@@ -26,8 +27,8 @@ def get_price_provider() -> PriceProvider:
     return YahooPriceProvider()
 
 
-def get_curve_provider() -> B3CurveProvider:
-    return B3CurveProvider(default_cache_dir())
+def get_curve_provider() -> TreasuryCurveProvider:
+    return TreasuryCurveProvider(default_cache_dir())
 
 
 def get_index_provider() -> IndexProvider:
@@ -53,7 +54,7 @@ def validate_portfolio(payload: CsvPayload) -> dict[str, float | int]:
 def portfolio_var(
     payload: CsvPayload,
     provider: Annotated[PriceProvider, Depends(get_price_provider)],
-    curves: Annotated[B3CurveProvider, Depends(get_curve_provider)],
+    curves: Annotated[TreasuryCurveProvider, Depends(get_curve_provider)],
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
     cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
 ) -> VarReport:

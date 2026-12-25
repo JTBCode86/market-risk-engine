@@ -16,11 +16,12 @@ from market_risk_engine.credit_spread import (
     implied_spread,
     price_credit,
 )
-from market_risk_engine.curve_data import B3CurveProvider, CurveSet
+from market_risk_engine.curve_data import CurveSet
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.deposits import DepositIndex
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.portfolio import AssetType, Position
+from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
 # fora desta faixa, o mais provavel e contrato mal cadastrado
 _PLAUSIBLE = (-0.03, 0.5)
@@ -45,7 +46,7 @@ class CreditMark:
 class CreditMarker:
     def __init__(
         self,
-        curve_provider: B3CurveProvider,
+        curve_provider: TreasuryCurveProvider,
         index_provider: IndexProvider,
         cvm_provider: CvmPriceProvider,
         assumptions: SpreadAssumptions,

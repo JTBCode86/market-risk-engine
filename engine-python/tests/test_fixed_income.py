@@ -52,6 +52,9 @@ class FakeCurves:
             for d, a, b, c in zip(self.dates, self.di, self.pre, self.ipca, strict=True)
         ]
 
+    def get_curves(self, day):
+        return next(c for c in self.get_history(None, None) if c.ref_date == day)
+
 
 class FakeIndexes:
     def ntnb_vna(self, day):
@@ -186,7 +189,7 @@ def test_matured_bond_and_short_history_are_rejected(curves):
     assert resp.status_code == 422 and "minimo 101 datas): 100" in resp.json()["detail"]
 
 
-@pytest.mark.parametrize("error", [CurveSourceError("B3 fora"), IndexSourceError("BCB fora")])
+@pytest.mark.parametrize("error", [CurveSourceError("Tesouro fora"), IndexSourceError("BCB fora")])
 def test_source_failure_returns_502(curves, error):
     def fail(*args):
         raise error
