@@ -8,6 +8,10 @@ services:
       SERVICES: s3,sqs,sns,secretsmanager,lambda,events
     volumes:
       - localstack-data:/var/lib/localstack
+    configs:
+      - source: s3-buckets
+        target: /etc/localstack/init/ready.d/buckets.sh
+        mode: 0755
 
   postgres:
     image: postgres:16
@@ -41,6 +45,10 @@ services:
     environment:
       ENGINE_URL: http://engine:8000
       DB_URL: jdbc:postgresql://postgres:5432/mre
+      S3_ENDPOINT: http://localstack:4566
+      # o LocalStack aceita qualquer credencial
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -57,6 +65,13 @@ services:
       - "127.0.0.1:8501:8501"
     depends_on:
       - api
+
+# roda dentro do LocalStack sempre que ele inicia
+configs:
+  s3-buckets:
+    content: |
+      #!/bin/sh
+      awslocal --region sa-east-1 s3 mb s3://mre-reports
 
 volumes:
   engine-cache:

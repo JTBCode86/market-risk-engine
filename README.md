@@ -25,6 +25,12 @@ docker compose -f docker-compose.release.yml up -d
 
 A interface fica em http://localhost:8501 e a API em http://localhost:8080, acessíveis só deste computador, porque a API não tem login. Para atualizar, rode antes o mesmo comando com `pull` no lugar de `up -d`. Para usar uma versão específica, defina `MRE_VERSION` com o hash completo do commit.
 
+A tela **Relatórios** precisa também do LocalStack, que simula o S3 da AWS. A imagem dele é grande (cerca de 2 GB em disco), e por isso só sobe com `--profile s3`:
+
+```powershell
+docker compose -f docker-compose.release.yml --profile s3 up -d
+```
+
 ## Teste rápido
 
 Com o ambiente no ar, calcule o VaR da carteira de exemplo no PowerShell. Não precisa de conta nem de chave:
@@ -46,6 +52,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
+- **Relatórios:** gera o relatório da carteira em PDF ou Excel, guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
 
 As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
@@ -278,6 +285,21 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post 
 - O PDF traz um resumo para leitura; o Excel, todos os casos, com uma aba por assunto.
 - Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
 - Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
+
+### Relatórios guardados no S3
+
+A API Java também gera o relatório e o guarda em um bucket do S3, `mre-reports`. No seu computador, o S3 é simulado pelo LocalStack, sem conta na AWS e sem custo.
+
+| Pedido | O que faz |
+|---|---|
+| `POST /api/reports` | gera e guarda; o corpo é o mesmo do relatório avulso, mais `format` (`pdf` ou `excel`) e, se quiser, `portfolio` (o nome) |
+| `GET /api/reports` | lista, do mais novo para o mais antigo |
+| `GET /api/reports/{id}/file` | baixa |
+| `DELETE /api/reports/{id}` | apaga |
+
+- **Os relatórios somem quando o LocalStack para ou reinicia**, porque a versão gratuita não grava o S3 em disco. Baixe os que quiser manter.
+- Sem o LocalStack, essas rotas respondem 503 antes de calcular. O resto do sistema funciona normalmente.
+- Para usar um S3 de verdade, deixe `S3_ENDPOINT` vazio, informe o bucket em `S3_BUCKET`, a região em `AWS_REGION` e as credenciais do modo padrão da AWS. Isso não foi testado, pode ter custo e deixa os relatórios fora do seu computador.
 
 ## Indicadores de mercado
 

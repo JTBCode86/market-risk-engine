@@ -40,12 +40,9 @@ public class PortfolioController {
      */
     @PostMapping("/var")
     public ResponseEntity<byte[]> valueAtRisk(@RequestBody Map<String, String> payload) {
-        // o nome so interessa ao historico: o engine nao o conhece
-        String name = payload.remove("portfolio");
-        String portfolio = name == null || name.isBlank() ? null : name.strip();
-        if (portfolio != null && portfolio.length() > MAX_NAME) {
-            return EngineClient.error(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "portfolio: use um nome com ate " + MAX_NAME + " caracteres");
+        String portfolio = takeName(payload);
+        if (isTooLong(portfolio)) {
+            return nameTooLong();
         }
         ResponseEntity<byte[]> report = engine.postSlow("/portfolio/var", payload);
         if (!report.getStatusCode().is2xxSuccessful()) {
@@ -60,6 +57,21 @@ public class PortfolioController {
             log.error("Resposta invalida do engine", e);
             return EngineClient.error(HttpStatus.BAD_GATEWAY, "resposta invalida do servico de calculo");
         }
+    }
+
+    /** Tira o nome da carteira do pedido: o engine nao o conhece. Nulo se veio sem nome. */
+    static String takeName(Map<String, String> payload) {
+        String name = payload.remove("portfolio");
+        return name == null || name.isBlank() ? null : name.strip();
+    }
+
+    static boolean isTooLong(String portfolio) {
+        return portfolio != null && portfolio.length() > MAX_NAME;
+    }
+
+    static ResponseEntity<byte[]> nameTooLong() {
+        return EngineClient.error(HttpStatus.UNPROCESSABLE_ENTITY,
+                "portfolio: use um nome com ate " + MAX_NAME + " caracteres");
     }
 
     @PostMapping("/backtest")

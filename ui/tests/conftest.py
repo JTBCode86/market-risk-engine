@@ -46,6 +46,8 @@ class FakeApi:
             return body
 
         response.json = read
+        if isinstance(body, bytes):
+            response._content = body
         return response
 
     def sent(self, path, method="POST"):
