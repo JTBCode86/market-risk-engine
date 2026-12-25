@@ -93,6 +93,7 @@ def shortcuts(pages: list, current) -> None:
 st.set_page_config(page_title="Market Risk Engine", page_icon=":material/monitoring:", layout="wide")
 menu = {
     "Início": [
+        st.Page("views/sobre.py", title="Sobre", icon=":material/info:"),
         st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
     ],
     "Risco": [
