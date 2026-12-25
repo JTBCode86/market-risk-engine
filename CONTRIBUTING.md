@@ -21,4 +21,6 @@ A branch `main` é protegida. Nenhuma alteração vai direto para ela.
 - `docker compose up -d --build` sobe todos os serviços.
 - `docker-compose.release.yml` roda as imagens publicadas pelo CI. O check `docker` constrói as imagens e confere se os três serviços funcionam juntos.
 - Python: `cd engine-python && pip install -e ".[dev]" && ruff check . && pytest`
+- Interface: `cd ui && pip install -r requirements.txt pytest && pytest`. Usa uma API falsa e não precisa do sistema no ar.
+- Tudo junto: `MRE_VERSION=local bash .github/scripts/build-and-check-images.sh` constrói as imagens e usa todas as telas com a API de verdade. Precisa das portas 8080 e 8501 livres.
 - Java: build e testes rodam no `api-java/Dockerfile` ou com JDK 21 (`mvn verify`).

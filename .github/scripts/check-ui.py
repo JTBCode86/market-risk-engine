@@ -1,0 +1,83 @@
+"""Usa todas as telas com a API de verdade, dentro da imagem da interface.
+
+Os testes de `ui/tests` usam uma API falsa. Aqui, um campo que mude de nome na API ou um arquivo que
+falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios: nada depende da internet.
+"""
+
+from client import api
+from formatting import number
+from streamlit.testing.v1 import AppTest
+
+CSV = b"asset_type,ticker,quantity,price\nACAO,DEMO3,500,40\nFII,DEMO11,200,100\n"
+NAME = "Verificacao da interface"
+
+
+def check(app: AppTest, page: str) -> AppTest:
+    problems = [e.value for e in app.exception] + [e.value for e in app.error]
+    assert not problems, f"{page}: {problems}"
+    print(f"ok: {page}")
+    return app
+
+
+def view(page: str, state: dict) -> AppTest:
+    app = AppTest.from_file(f"views/{page}.py", default_timeout=90)
+    for key, value in state.items():
+        app.session_state[key] = value
+    return check(app.run(), page)
+
+
+def click(app: AppTest, label: str, page: str) -> AppTest:
+    next(b for b in app.button if b.label == label).click()
+    return check(app.run(), f"{page}: {label}")
+
+
+def main() -> None:
+    limits = click_limit("Criar", amount=1.0)
+    assert "Limite criado" in limits.success[0].value
+
+    app = check(AppTest.from_file("app.py", default_timeout=90).run(), "inicio")
+    app.sidebar.text_input[0].set_value(NAME)
+    app.sidebar.file_uploader[0].upload("carteira.csv", CSV, "text/csv")
+    check(app.run(), "carteira")
+    assert app.main.metric[0].value == number(40000)
+    click(app, "Calcular VaR e conferir limites", "carteira")
+    keys = ("portfolio_file", "report", "history_of")
+    state = {key: app.session_state[key] for key in keys}
+
+    var = view("var", state)
+    chosen = ("historical", 0.99, 1)
+    (amount,) = (
+        r["amount"]
+        for r in state["report"]["results"]
+        if (r["method"], r["confidence"], r["horizon_days"]) == chosen
+    )
+    assert var.metric[0].value == number(amount)
+    assert "dias" in view("retornos", state).markdown[0].value
+
+    stress = click(view("stress", state), "Calcular stress", "stress")
+    assert len(stress.dataframe[0].value) == 4
+    backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
+    assert len(backtest.metric) == 3
+
+    # o limite de R$ 1 estourou, e o calculo ficou no historico da carteira
+    usage = view("limites", state)
+    assert usage.selectbox[0].value == NAME
+    assert [m.value for m in usage.metric] == ["0", "0", "1"]
+
+    (limit,) = api("GET", "limits")
+    assert "Limite alterado" in click_limit("Salvar alterações", limit["id"], 2.0).success[0].value
+    assert api("GET", "limits")[0]["amount"] == 2
+    assert "Limite apagado" in click_limit("Sim, apagar", limit["id"]).success[0].value
+    assert api("GET", "limits") == []
+
+
+def click_limit(button: str, chosen: int | None = None, amount: float | None = None) -> AppTest:
+    app = view("limites", {})
+    if chosen:
+        next(s for s in app.selectbox if s.label == "Criar ou alterar").set_value(chosen).run()
+    if amount:
+        app.number_input[0].set_value(amount)
+    return click(app, button, "limites")
+
+
+main()

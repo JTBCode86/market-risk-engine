@@ -91,7 +91,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #44 Gráficos: retornos, CVaR, stress, backtesting
 - [x] #45 Tela de limites e alertas
 - [x] #46 Integração com a API Java. O login fica de fora: o sistema é de uso local e só abre portas no próprio computador
-- [ ] #47 Testes de interface e deploy
+- [x] #47 Testes de interface e deploy: todas as telas são usadas com a API de verdade antes de cada publicação das imagens
 
 ---
 

@@ -107,6 +107,7 @@ def test_a_file_that_is_not_utf8_is_explained(api):
         ((422, {"detail": ["linha 2: ação inválida", "linha 3: preço"]}), "linha 3: preço"),
         ((502, {"detail": "sem precos"}), "sem precos"),
         ((500, None), "Erro 500"),
+        ((502, ValueError()), "Erro 502"),
         (requests.ConnectionError(), "Não foi possível falar com a API"),
         (requests.ReadTimeout(), "demorou demais"),
     ],
