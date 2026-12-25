@@ -23,6 +23,7 @@ services:
     build: ./engine-python
     environment:
       MRE_CACHE_DIR: /cache
+      EODHD_API_KEY: ${EODHD_API_KEY:-}
     volumes:
       - engine-cache:/cache
     ports:

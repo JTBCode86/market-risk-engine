@@ -13,6 +13,25 @@ Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com A�
 
 Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 
+## Teste rápido
+
+Com o ambiente no ar, calcule o VaR da carteira de exemplo no PowerShell. Não precisa de conta nem de chave:
+
+```powershell
+$corpo = @{ csv = "$(Get-Content -Raw examples/carteira_demo.csv)" } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentType application/json -Body $corpo
+```
+
+## Preços de ações e FIIs
+
+Cada ticker usa a primeira fonte disponível, todas gratuitas:
+
+1. **Seu arquivo CSV**, enviado no campo `prices_csv` junto com a carteira: coluna `date` (AAAA-MM-DD) e uma coluna por ticker, com pelo menos 101 dias do último ano.
+2. **Preços fictícios**, para os tickers `DEMO3`, `DEMO4`, `DEMO11` e outros com `DEMO` e até dois números. Servem para aulas e demonstrações.
+3. **[EODHD](https://eodhd.com/pricing)**, com a sua própria chave: copie `.env.example` para `.env`, preencha `EODHD_API_KEY` e recrie os containers. O plano gratuito dá 20 consultas por dia, e cada ticker gasta uma por dia.
+
+**Limite de uso da EODHD:** a chave é pessoal, e os dados e resultados obtidos com ela [não podem ser mostrados a outras pessoas](https://eodhd.com/help/personal-use). Não publique o serviço com uma chave configurada. Para mostrar o projeto, use os tickers `DEMO`.
+
 ## VaR de renda fixa
 
 O cálculo usa um ano de curvas prefixada e IPCA, montadas com as [taxas do Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto) (dados abertos, licença ODbL). O download é automático e fica em cache fora do Git: o primeiro cálculo pode levar cerca de 1 minuto.
