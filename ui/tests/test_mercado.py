@@ -48,8 +48,8 @@ def test_links_survive_a_source_failure(market, api):
     api.answers["market/indicators"] = (502, {"detail": "fora do ar"})
     app = run(PAGE)
     assert "fora do ar" in app.error[0].value and not app.metric
-    links = "\n".join(m.value for m in app.markdown)
-    assert links.count("](https://") == 13 and "](http:" not in links
+    links = [button.proto.url for button in app.get("link_button")]
+    assert len(set(links)) == 13 and all(url.startswith("https://") for url in links)
     api.answers["market/indicators"] = market
     app.button[0].click().run()
     assert len(app.metric) == 5 and not app.error

@@ -31,38 +31,44 @@ PER_ROW = 3
 B3 = "https://www.b3.com.br/pt_br/market-data-e-indices"
 LINKS = {
     "Bolsa": [
-        ("Ibovespa", f"{B3}/indices/indices-amplos/ibovespa.htm", "o índice, na B3"),
-        ("Cotações", f"{B3}/servicos-de-dados/market-data/cotacoes/", "ações na B3"),
+        ("Ibovespa", f"{B3}/indices/indices-amplos/ibovespa.htm", "O principal índice da bolsa, na B3."),
+        ("Cotações", f"{B3}/servicos-de-dados/market-data/cotacoes/", "Preço das ações, na B3."),
         (
             "Taxa DI (CDI)",
             f"{B3}/indices/indices-de-segmentos-e-setoriais/serie-historica-do-di.htm",
-            "série histórica, na B3",
+            "Série histórica, na B3.",
         ),
     ],
     "Juros e câmbio": [
-        ("Tesouro Direto", "https://www.tesourodireto.com.br/", "preços e taxas dos títulos"),
-        ("Copom e Selic", "https://www.bcb.gov.br/controleinflacao/taxaselic", "Banco Central"),
+        ("Tesouro Direto", "https://www.tesourodireto.com.br/", "Preços e taxas dos títulos públicos."),
+        ("Copom e Selic", "https://www.bcb.gov.br/controleinflacao/taxaselic", "Decisões sobre a Selic."),
         (
             "Câmbio",
             "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes",
-            "outras moedas e datas, no Banco Central",
+            "Outras moedas e datas, no Banco Central.",
         ),
-        ("ANBIMA Data", "https://data.anbima.com.br/", "títulos públicos, debêntures e fundos"),
+        ("ANBIMA Data", "https://data.anbima.com.br/", "Títulos públicos, debêntures e fundos."),
     ],
     "Economia": [
-        ("Focus", "https://www.bcb.gov.br/publicacoes/focus", "o que o mercado espera, por semana"),
-        ("IPCA", "https://www.ibge.gov.br/explica/inflacao.php", "a inflação explicada pelo IBGE"),
-        ("CVM", "https://www.gov.br/cvm/pt-br", "regras, fundos e companhias abertas"),
+        ("Focus", "https://www.bcb.gov.br/publicacoes/focus", "O que o mercado espera, toda semana."),
+        ("IPCA", "https://www.ibge.gov.br/explica/inflacao.php", "A inflação explicada pelo IBGE."),
+        ("CVM", "https://www.gov.br/cvm/pt-br", "Regras, fundos e companhias abertas."),
     ],
     "Notícias": [
-        ("Agência Brasil", "https://agenciabrasil.ebc.com.br/economia", "economia"),
+        ("Agência Brasil", "https://agenciabrasil.ebc.com.br/economia", "Notícias de economia."),
         (
             "Agência Brasil (RSS)",
             "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml",
-            "feed para o seu leitor de notícias",
+            "Feed para o seu leitor de notícias.",
         ),
-        ("InfoMoney", "https://www.infomoney.com.br/mercados/", "mercados"),
+        ("InfoMoney", "https://www.infomoney.com.br/mercados/", "Notícias de mercado."),
     ],
+}
+ICONS = {
+    "Bolsa": ":material/candlestick_chart:",
+    "Juros e câmbio": ":material/currency_exchange:",
+    "Economia": ":material/account_balance:",
+    "Notícias": ":material/newspaper:",
 }
 
 
@@ -107,11 +113,20 @@ def show_indicators() -> None:
     )
 
 
+def show_links(group: str) -> None:
+    st.markdown(f"##### :violet[{ICONS[group]}] {group}")
+    for name, url, what in LINKS[group]:
+        button, description = st.columns([1, 1], vertical_alignment="center")
+        button.link_button(name, url, icon=":material/open_in_new:", width="stretch")
+        description.caption(what)
+
+
 header("Mercado", "Como estão os juros, a inflação e o câmbio, e onde acompanhar o resto.")
 show_indicators()
 st.subheader("Onde acompanhar")
-for column, (group, links) in zip(st.columns(len(LINKS)), LINKS.items(), strict=True):
-    with column:
-        st.markdown(f"##### {group}")
-        st.markdown("\n".join(f"- [{name}]({url}): {what}" for name, url, what in links))
+groups = list(LINKS)
+for start in range(0, len(groups), 2):
+    for column, group in zip(st.columns(2), groups[start : start + 2], strict=True):
+        with column.container(border=True, height="stretch"):
+            show_links(group)
 st.caption("Sites externos, que abrem em outra aba. O projeto não tem ligação com eles.")
