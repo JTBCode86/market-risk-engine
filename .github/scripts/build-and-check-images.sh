@@ -25,7 +25,8 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
-# nunca baixa: testa exatamente o que foi construido acima
+# as nossas imagens nunca sao baixadas: testa exatamente o que foi construido acima
+"${compose[@]}" pull postgres
 "${compose[@]}" up -d --pull never
 
 retry=(curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 10)
@@ -38,3 +39,18 @@ answer=$("${retry[@]}" http://127.0.0.1:8080/api/portfolio/validate \
   -d '{"csv":"asset_type,ticker,quantity,price\nACAO,DEMO3,10,40\n"}')
 echo "$answer"
 [ "$answer" = '{"positions":1,"market_value":400.0}' ]
+
+# limites no PostgreSQL: cria, recusa repetido e continua la depois de reiniciar
+status() {
+  curl -sS -o "$body" -w '%{http_code}' --max-time 10 "$@"
+}
+body=$(mktemp)
+limit='{"scope":"PORTFOLIO","method":"historical","confidence":0.99,"horizon_days":1,"amount":1500}'
+create=(http://127.0.0.1:8080/api/limits -H "Content-Type: application/json" -d "$limit")
+[ "$(status "${create[@]}")" = 201 ]
+[ "$(status "${create[@]}")" = 409 ]
+"${compose[@]}" restart postgres api
+answer=$("${retry[@]}" http://127.0.0.1:8080/api/limits)
+echo "$answer"
+grep -q '"amount":1500.00' <<<"$answer"
+[ "$(status -X DELETE http://127.0.0.1:8080/api/limits/1)" = 204 ]

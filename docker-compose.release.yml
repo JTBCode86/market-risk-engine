@@ -13,14 +13,32 @@ services:
     volumes:
       - engine-cache:/cache
 
+  # guarda os limites; sem porta aberta, so a API chega nele
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mre
+      POSTGRES_PASSWORD: mre
+      POSTGRES_DB: mre
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mre -d mre"]
+      interval: 3s
+      retries: 20
+
   api:
     image: ghcr.io/jtbcode86/market-risk-engine/api:${MRE_VERSION:-latest}
     environment:
       ENGINE_URL: http://engine:8000
+      DB_URL: jdbc:postgresql://postgres:5432/mre
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      - engine
+      engine:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   ui:
     image: ghcr.io/jtbcode86/market-risk-engine/ui:${MRE_VERSION:-latest}
@@ -33,3 +51,4 @@ services:
 
 volumes:
   engine-cache:
+  pg-data:

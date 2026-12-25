@@ -68,11 +68,7 @@ jobs:
       # so depois da verificacao: a tag do commit e fixa, e latest aponta para o ultimo merge
       - run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for image in engine api ui; do
-            name=ghcr.io/jtbcode86/market-risk-engine/$image
-            docker tag "$name:$GITHUB_SHA" "$name:latest"
-            docker push "$name:$GITHUB_SHA"
-            docker push "$name:latest"
-          done
+          bash .github/scripts/publish-images.sh
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MRE_VERSION: ${{ github.sha }}
