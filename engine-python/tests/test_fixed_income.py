@@ -103,13 +103,14 @@ def _expected_pnl(curves):
 
 def _check(results, pnl):
     var = {(r["method"], r["confidence"], r["horizon_days"]): r["amount"] for r in results}
-    assert len(var) == 8
+    assert len(var) == 12
     for confidence, z in ((0.95, 1.6448536), (0.99, 2.3263479)):
         for h in (1, 10):
             quantile = np.quantile(-pnl, confidence) * math.sqrt(h)
             assert var["historical", confidence, h] == pytest.approx(quantile, rel=1e-6)
             normal = z * np.std(pnl, ddof=1) * math.sqrt(h)
             assert var["parametric", confidence, h] == pytest.approx(normal, rel=1e-6)
+            assert var["monte_carlo", confidence, h] == pytest.approx(normal, rel=0.03)
 
 
 def test_fixed_income_var_matches_closed_formula(curves):

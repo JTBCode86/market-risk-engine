@@ -65,7 +65,7 @@ def test_var_matches_closed_formula_and_is_split(curves):
     pnl = _cri_pnl(curves)
     # AA: 0,05 ponto por dia; perda = valor * prazo / (1 + spread) * z * oscilacao
     daily_spread = 98000 * T / 1.02 * 0.0005
-    assert len(body["results"]) == 8
+    assert len(body["results"]) == 12
     for r in body["results"]:
         z, root = Z[r["confidence"]], math.sqrt(r["horizon_days"])
         if r["method"] == "historical":
@@ -73,9 +73,10 @@ def test_var_matches_closed_formula_and_is_split(curves):
         else:
             market = z * np.std(pnl, ddof=1) * root
         spread = z * daily_spread * root
-        assert r["market_amount"] == pytest.approx(market, rel=1e-6)
+        rel = 0.03 if r["method"] == "monte_carlo" else 1e-6
+        assert r["market_amount"] == pytest.approx(market, rel=rel)
         assert r["spread_amount"] == pytest.approx(spread, rel=1e-5)
-        assert r["amount"] == pytest.approx(market + spread, rel=1e-5)
+        assert r["amount"] == pytest.approx(r["market_amount"] + r["spread_amount"])
         assert r["pct"] == pytest.approx(r["amount"] / 98000)
     assert body["observations"] == N - 1
 

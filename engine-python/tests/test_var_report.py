@@ -68,12 +68,15 @@ def test_report_matches_independent_calculation(provider):
         for h in (1, 10):
             expected["historical", conf, h] = quantile * math.sqrt(h)
             expected["parametric", conf, h] = z * sigma * math.sqrt(h)
+            expected["monte_carlo", conf, h] = z * sigma * math.sqrt(h)
 
     results = {(r["method"], r["confidence"], r["horizon_days"]): r for r in body["results"]}
-    assert len(body["results"]) == 8 and results.keys() == expected.keys()
+    assert len(body["results"]) == 12 and results.keys() == expected.keys()
     for key, amount in expected.items():
-        assert results[key]["amount"] == pytest.approx(amount, rel=1e-6)
-        assert results[key]["pct"] == pytest.approx(amount / gross, rel=1e-6)
+        # sem opcoes, o Monte Carlo converge para o parametrico, com erro de amostragem
+        rel = 0.03 if key[0] == "monte_carlo" else 1e-6
+        assert results[key]["amount"] == pytest.approx(amount, rel=rel)
+        assert results[key]["pct"] == pytest.approx(amount / gross, rel=rel)
     assert body["market_value"] == pytest.approx(1100 * 38.5 + 200 * 160 - 300 * 20)
     assert body["gross_exposure"] == pytest.approx(gross)
     assert body["observations"] == 249

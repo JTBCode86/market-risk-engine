@@ -3,7 +3,8 @@
 Na renda fixa, o "retorno" de cada dia e a variacao do titulo de hoje quando as curvas atuais
 sofrem a mudanca observada naquele dia. Assim ela se soma a acoes e FIIs nas mesmas datas.
 O credito privado entra da mesma forma no risco de juros; o risco de spread e somado no fim.
-As opcoes sao recalculadas em cada dia no VaR historico; no parametrico, usam delta e rho.
+As opcoes sao recalculadas em cada cenario no VaR historico e no Monte Carlo; no parametrico,
+usam delta e rho. O Monte Carlo simula variacoes normais com a covariancia do mesmo ano de dados.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from market_risk_engine.fixed_income import (
 from market_risk_engine.greeks import MarkedOption, OptionItem, mark_option
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.market_data import PriceProvider
+from market_risk_engine.monte_carlo import simulate_changes
 from market_risk_engine.option_var import full_change, option_returns
 from market_risk_engine.portfolio import CREDIT_TYPES, AssetType, Portfolio, Position
 from market_risk_engine.portfolio_var import (
@@ -59,7 +61,7 @@ VOL_SHOCK = 0.25
 
 @dataclass(frozen=True)
 class VarItem:
-    method: Literal["historical", "parametric"]
+    method: Literal["historical", "parametric", "monte_carlo"]
     confidence: float
     horizon_days: int
     amount: float
@@ -97,7 +99,7 @@ class ScenarioItem:
 
 @dataclass(frozen=True)
 class OptionVarItem:
-    """VaR de mercado da carteira inteira, com tres tratamentos das opcoes."""
+    """VaR de mercado da carteira inteira, com quatro tratamentos das opcoes."""
 
     confidence: float
     horizon_days: int
@@ -107,6 +109,9 @@ class OptionVarItem:
     """Historico, so com delta e rho: a diferenca para o anterior e o efeito da curvatura."""
     delta_normal: float
     """Parametrico, so com delta e rho: tambem supoe retornos normais."""
+    monte_carlo: float
+    """Retornos normais simulados, recalculando as opcoes: a diferenca para o anterior e o efeito
+    da curvatura, mais um pequeno erro de amostragem."""
 
 
 @dataclass(frozen=True)
@@ -200,17 +205,17 @@ def compute_var_report(
     results = []
     # na aproximacao linear, as variacoes das opcoes sao as mesmas em qualquer prazo
     by_delta = returns.join(option_returns(options, returns, option_rates, None))
-    by_horizon = {
-        h: returns.join(option_returns(options, returns, option_rates, h)) for h in HORIZONS
+    simulated, simulated_rates = _simulate(returns, option_rates, options)
+    by_method = {
+        "historical": _revalued(options, returns, option_rates),
+        "parametric": dict.fromkeys(HORIZONS, by_delta),
+        "monte_carlo": _revalued(options, simulated, simulated_rates),
     }
-    for method, compute in (
-        ("historical", portfolio_historical_var),
-        ("parametric", portfolio_parametric_var),
-    ):
+    for method, by_horizon in by_method.items():
+        compute = portfolio_parametric_var if method == "parametric" else portfolio_historical_var
         for confidence in CONFIDENCES:
             for horizon in HORIZONS:
-                changes = by_horizon[horizon] if method == "historical" else by_delta
-                var = compute(portfolio, changes, confidence, horizon)
+                var = compute(portfolio, by_horizon[horizon], confidence, horizon)
                 spread = spread_var(marked, confidence, horizon)
                 total = var.amount + spread
                 results.append(
@@ -229,6 +234,24 @@ def compute_var_report(
         options=option_items,
         option_var=_option_var(portfolio, by_delta, results) if options else [],
     )
+
+
+def _simulate(
+    returns: pd.DataFrame, rates: pd.DataFrame, options: dict[str, MarkedOption]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Cenarios simulados em conjunto: variacao dos ativos e juro de cada opcao."""
+    if rates.empty:
+        return simulate_changes(returns), rates
+    rates = rates.loc[returns.index]
+    joint = simulate_changes(pd.concat({"assets": returns, "rates": rates}, axis=1))
+    # a simulacao da a variacao do juro; a opcao precisa do nivel
+    return joint["assets"], joint["rates"] + pd.Series({k: o.rate for k, o in options.items()})
+
+
+def _revalued(
+    options: dict[str, MarkedOption], returns: pd.DataFrame, rates: pd.DataFrame
+) -> dict[int, pd.DataFrame]:
+    return {h: returns.join(option_returns(options, returns, rates, h)) for h in HORIZONS}
 
 
 def _rate(held: MarkedOption, curves: CurveSet) -> float:
@@ -272,6 +295,7 @@ def _option_var(
                 portfolio, by_delta, confidence, horizon
             ).amount,
             delta_normal=amounts["parametric", confidence, horizon],
+            monte_carlo=amounts["monte_carlo", confidence, horizon],
         )
         for confidence in CONFIDENCES
         for horizon in HORIZONS
