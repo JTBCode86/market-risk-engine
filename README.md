@@ -86,9 +86,10 @@ Esses padrões seguem o mais comum no mercado brasileiro, mas há exceções: co
 No VaR, o tratamento muda com o método:
 
 - **histórico:** o preço da opção é recalculado em cada dia do último ano (reavaliação completa);
-- **paramétrico:** o preço muda em linha reta, por delta e rho (delta-normal).
+- **paramétrico:** o preço muda em linha reta, por delta e rho (delta-normal);
+- **Monte Carlo:** o preço é recalculado em 50 mil cenários simulados (veja abaixo).
 
-A lista `option_var` compara os dois com um VaR histórico só com delta e rho. A diferença entre `full_revaluation` e `delta_historical` é o efeito da curvatura das opções. Nos cenários, `vol_up` e `vol_down` mudam a volatilidade de cada opção em 25% do valor dela.
+A lista `option_var` compara os três com um VaR histórico só com delta e rho. A diferença entre `full_revaluation` e `delta_historical` é o efeito da curvatura das opções; entre `monte_carlo` e `delta_normal`, também. Nos cenários, `vol_up` e `vol_down` mudam a volatilidade de cada opção em 25% do valor dela.
 
 Limites: **a volatilidade e o prazo ficam constantes no VaR**, então o risco de volatilidade aparece só nos cenários. O VaR de 10 dias aplica de uma vez a oscilação de 1 dia multiplicada por raiz de 10. Se o preço de uma put americana é só o ganho de exercer na hora, ela é tratada como já exercida, e `implied_vol` fica vazia.
 
@@ -99,6 +100,15 @@ As gregas valem para a posição inteira e mostram o ganho (+) ou a perda (-) em
 - **vega:** a volatilidade sobe 1 ponto percentual;
 - **theta:** passa 1 dia útil;
 - **rho:** o juro anual sobe 1 ponto percentual.
+
+## VaR Monte Carlo
+
+O método `monte_carlo` do `POST /portfolio/var` simula 50 mil variações diárias de ações, FIIs, títulos e juros, com as volatilidades e correlações do último ano. A semente é fixa: a mesma carteira com os mesmos dados dá sempre o mesmo resultado.
+
+- **Sem opções**, ele repete o paramétrico, a menos de um erro de amostragem de cerca de 1%.
+- **Com opções**, mostra perdas que o paramétrico não vê, porque recalcula o preço delas em cada cenário.
+
+Limite: **os retornos simulados seguem a distribuição normal**, que subestima quedas extremas. O histórico não tem esse limite, mas só conhece os dias do último ano.
 
 ## Roadmap
 

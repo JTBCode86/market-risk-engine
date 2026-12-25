@@ -55,10 +55,10 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 4 - Opções
 **Objetivo:** risco não linear.
 **Entregáveis:** Black-Scholes e binomial, gregas, reavaliação completa (full revaluation), VaR Monte Carlo.
-- [x] #26 Precificação (options.py: Black-Scholes, árvore binomial para exercício americano e volatilidade implícita; ainda fora do VaR)
-- [x] #27 Gregas (greeks.py: delta, gama, vega, theta e rho por posição, com a volatilidade implícita e o juro da curva; ainda fora da API)
+- [x] #26 Precificação (options.py: Black-Scholes, árvore binomial para exercício americano e volatilidade implícita)
+- [x] #27 Gregas (greeks.py: delta, gama, vega, theta e rho por posição, com a volatilidade implícita e o juro da curva)
 - [x] #28 Full revaluation (option_var.py: VaR histórico recalcula as opções em cada dia; `option_var` compara com delta histórico e delta-normal; gregas e cenários de volatilidade no `POST /portfolio/var`)
-- [ ] #29 VaR Monte Carlo e testes
+- [x] #29 VaR Monte Carlo e testes (monte_carlo.py: 50 mil cenários normais com semente fixa e a covariância do último ano; método `monte_carlo` no `POST /portfolio/var`)
 **Pronto quando:** opções entram no VaR com full revaluation e comparação contra delta-normal.
 
 ## Fase 5 - Consolidação

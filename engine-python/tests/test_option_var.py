@@ -10,6 +10,11 @@ from test_fixed_income import FakeCurves
 
 from market_risk_engine.api import app, get_curve_provider, get_price_provider
 from market_risk_engine.business_days import business_days
+from market_risk_engine.curves import Curve
+from market_risk_engine.greeks import mark_option
+from market_risk_engine.option_var import full_change
+from market_risk_engine.options import Option, option_price
+from market_risk_engine.portfolio import ExerciseStyle, OptionKind, Position
 
 HEADER = (
     "asset_type,ticker,quantity,price,maturity,strike,option_type,underlying,"
@@ -137,10 +142,89 @@ def test_var_matches_independent_calculation(market):
     assert scenarios["vol_down"] > 0 > scenarios["vol_up"]
 
 
+def _simulated(body):
+    return {(i["confidence"], i["horizon_days"]): i["monte_carlo"] for i in body["option_var"]}
+
+
+@pytest.mark.parametrize(("kind", "quantity"), [("CALL", 100), ("CALL", -100), ("PUT", -100)])
+def test_monte_carlo_matches_exact_value_for_one_option(market, kind, quantity):
+    # com juro parado, a perda so depende da acao: o VaR e o preco no quantil dela
+    market.pre[:] = market.di[:] = rate = 0.14
+    vol = 0.35
+    price = _bs(kind, SPOT, rate, vol)
+    simulated = _simulated(_post(_option("OP", quantity, price, kind)).json())
+    prices = market.stocks.prices["AAA"].to_numpy()
+    sigma = np.std(prices[1:] / prices[:-1] - 1, ddof=1)
+    loses_if_falls = (kind == "CALL") == (quantity > 0)
+    for (confidence, h), amount in simulated.items():
+        move = norm.ppf(confidence) * sigma * math.sqrt(h) * (-1 if loses_if_falls else 1)
+        exact = -quantity * (_bs(kind, SPOT * (1 + move), rate, vol) - price)
+        assert amount == pytest.approx(exact, rel=0.03)
+
+
+def test_monte_carlo_matches_independent_simulation(market):
+    rate, vol = market.pre[-1], 0.35
+    call, put = _bs("CALL", SPOT, rate, vol), _bs("PUT", SPOT, rate, vol)
+    simulated = _simulated(
+        _post(
+            "ACAO,AAA,500,40,,,,,,\nFII,BBB,10,100,,,,,,\n"
+            + _option("CALL1", -1000, call, "CALL")
+            + _option("PUT1", 300, put, "PUT")
+        ).json()
+    )
+    prices = market.stocks.prices.to_numpy()
+    history = np.column_stack([prices[1:] / prices[:-1] - 1, np.diff(market.pre)])
+    # outra semente, outro metodo e mais cenarios
+    draws = np.random.default_rng(99).multivariate_normal(np.zeros(3), np.cov(history.T), 400_000)
+    for (confidence, h), amount in simulated.items():
+        stock, fund, shift = (math.sqrt(h) * draws).T
+        spot = SPOT * (1 + stock)
+        pnl = 500 * 40 * stock + 10 * 100 * fund
+        pnl = pnl - 1000 * (_bs("CALL", spot, rate + shift, vol) - call)
+        pnl = pnl + 300 * (_bs("PUT", spot, rate + shift, vol) - put)
+        assert amount == pytest.approx(-np.quantile(pnl, 1 - confidence), rel=0.03)
+
+
+def test_result_repeats_and_does_not_change_the_other_methods(market):
+    rows = _option("CALL1", -100, 3, "CALL")
+    first = _post(rows).json()
+    assert first == _post(rows).json()
+    assert {r["method"] for r in first["results"]} == {"historical", "parametric", "monte_carlo"}
+
+
+@pytest.mark.parametrize("strike", [36, 42, 48])
+def test_american_put_table_matches_one_tree_per_scenario(strike):
+    position = Position(
+        asset_type="OPCAO",
+        ticker="PUT1",
+        quantity=1,
+        price=option_price(_american_put(strike), SPOT, 0.14, 0.3, YEARS),
+        maturity=MATURITY,
+        strike=strike,
+        option_type="PUT",
+        underlying="AAA",
+        exercise_style="AMERICAN",
+    )
+    marked = mark_option(position, SPOT, Curve("PRE", DAY, (1, 8000), (0.14, 0.14)))
+    rng = np.random.default_rng(2)
+    moves, rates = rng.normal(0, 0.06, 1200), 0.14 + rng.normal(0, 0.003, 1200)
+    table = full_change(marked, moves, rates)
+    trees = [full_change(marked, moves[i::12], rates[i::12]) for i in range(12)]
+    for i, expected in enumerate(trees):
+        np.testing.assert_allclose(
+            table[i::12] * position.price, expected * position.price, atol=3e-3
+        )
+
+
+def _american_put(strike):
+    return Option(OptionKind.PUT, strike, MATURITY, ExerciseStyle.AMERICAN)
+
+
 def test_bought_option_never_loses_more_than_its_price(market):
     body = _post(_option("CALL1", 100, 1.5, "CALL")).json()
     for item in body["option_var"]:
         assert item["full_revaluation"] <= 100 * 1.5
+        assert item["monte_carlo"] <= 100 * 1.5
     # em 10 dias e 99%, a aproximacao linear perde mais do que foi pago
     assert body["option_var"][-1]["delta_normal"] > 100 * 1.5
 
