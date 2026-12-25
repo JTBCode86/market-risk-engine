@@ -280,6 +280,7 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post 
 Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São três fontes: Tesouro, índices (IBGE e BCB) e CVM. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
 
 - **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
+- **Conexão recusada pelo Tesouro:** acontece às vezes. O sistema tenta de novo sozinho, até duas vezes, antes de mostrar erro.
 - **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
 - **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.
 
