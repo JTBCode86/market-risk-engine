@@ -1,0 +1,33 @@
+# Violeta e a cor da marca. Verde, amarelo e vermelho ficam para a situacao dos limites e os avisos.
+[client]
+# esconde o botao Deploy, que publicaria a interface sem login
+toolbarMode = "viewer"
+
+[theme]
+baseRadius = "0.6rem"
+metricValueFontWeight = 600
+headingFontWeights = [700, 600]
+
+[theme.light]
+primaryColor = "#6d3df5"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3effe"
+textColor = "#1b1630"
+linkColor = "#6d3df5"
+borderColor = "#d9d0f7"
+
+[theme.light.sidebar]
+backgroundColor = "#f5f2ff"
+secondaryBackgroundColor = "#e6defd"
+
+[theme.dark]
+primaryColor = "#7656f3"
+backgroundColor = "#14121f"
+secondaryBackgroundColor = "#262140"
+textColor = "#f1effa"
+linkColor = "#a994ff"
+borderColor = "#3d3566"
+
+[theme.dark.sidebar]
+backgroundColor = "#1d1a2e"
+secondaryBackgroundColor = "#2f2950"

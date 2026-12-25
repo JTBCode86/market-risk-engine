@@ -3,11 +3,23 @@
 import altair as alt
 import pandas as pd
 
-BAR_COLOR, TEXT_COLOR = "#338ced", "#808080"
+BAR_COLOR, TEXT_COLOR = "#7c5cf5", "#808080"
+# piora e melhora: distinguiveis tambem por quem tem daltonismo
+HURTS_COLOR, HELPS_COLOR = "#ee6a24", "#2f86eb"
 
 
-def value_bars(table: pd.DataFrame, name: str, value: str, text: str, title: str) -> alt.LayerChart:
-    """Uma barra por linha, na ordem da tabela, com o texto ao lado; aceita valores negativos."""
+def value_bars(
+    table: pd.DataFrame,
+    name: str,
+    value: str,
+    text: str,
+    title: str,
+    effects: tuple[str, str] | None = None,
+) -> alt.LayerChart:
+    """Uma barra por linha, na ordem da tabela, com o texto ao lado; aceita valores negativos.
+
+    `effects` sao os nomes do que piora e do que melhora, escritos na coluna `efeito` da tabela.
+    """
     base = alt.Chart(table).encode(
         y=alt.Y(
             f"{name}:N",
@@ -24,6 +36,10 @@ def value_bars(table: pd.DataFrame, name: str, value: str, text: str, title: str
     bars = base.mark_bar(height=18, cornerRadiusEnd=4, color=BAR_COLOR).encode(
         x=alt.X(f"{value}:Q", axis=None, scale=scale)
     )
+    if effects:
+        colors = alt.Scale(domain=list(effects), range=[HURTS_COLOR, HELPS_COLOR])
+        legend = alt.Legend(orient="top")
+        bars = bars.encode(color=alt.Color("efeito:N", title=None, scale=colors, legend=legend))
     # o texto de um valor negativo parte do zero, para nao cair sobre a barra
     labels = (
         base.transform_calculate(fim=f"max(datum.{value}, 0)")

@@ -1,5 +1,6 @@
 import streamlit as st
 
+from calculation import header, needs_report
 from daily_charts import daily_chart, daily_table, histogram, histogram_table
 from formatting import brl, percent
 from var_report import pick
@@ -34,8 +35,7 @@ def show(report: dict) -> None:
         )
 
 
-st.title("Retornos")
-if "report" in st.session_state:
-    show(st.session_state["report"])
-else:
-    st.info("Envie a sua carteira pelo painel lateral e clique em calcular.")
+header("Retornos", "Como teria sido cada dia do último ano, com a carteira de hoje.")
+report = needs_report()
+if report:
+    show(report)

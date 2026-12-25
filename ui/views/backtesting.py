@@ -2,6 +2,7 @@ from datetime import date
 
 import streamlit as st
 
+from calculation import header
 from daily_charts import BEYOND, daily_chart, daily_table
 from formatting import METHODS, number, percent
 from on_demand import on_demand
@@ -30,13 +31,14 @@ def show(result: dict) -> None:
         r for r in result["results"] if (r["method"], r["confidence"]) == (method, confidence)
     )
     found, expected, chance = st.columns(3)
-    found.metric("Exceções", item["exceptions"])
-    expected.metric("Esperadas", number(item["expected"], 1))
+    found.metric("Exceções", item["exceptions"], border=True)
+    expected.metric("Esperadas", number(item["expected"], 1), border=True)
     chance.metric(
         "Valor-p (Kupiec)",
         percent(item["kupiec"]["p_value"]),
         help="Chance de um desvio ao menos deste tamanho se o VaR estiver certo. Abaixo de 5%, o "
         "teste reprova o VaR.",
+        border=True,
     )
     box, text = VERDICTS[item["kupiec"]["assessment"]]
     box(text)
@@ -58,7 +60,7 @@ def show(result: dict) -> None:
     )
 
 
-st.title("Backtesting")
+header("Backtesting", "O VaR teria acertado no passado?")
 result = on_demand("backtest", "Calcular backtesting")
 if result:
     show(result)

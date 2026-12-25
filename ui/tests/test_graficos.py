@@ -80,16 +80,16 @@ def test_returns_page_follows_the_confidence():
     assert "1 de 5 dias" in app.markdown[0].value and "R$ 200,00" in app.markdown[0].value
     app.radio[0].set_value(0.95).run()
     assert "2 de 5 dias" in app.markdown[0].value
-    assert len(app.caption) == 1
+    assert len(app.caption) == 2
 
 
 def test_returns_page_explains_the_credit_difference():
     app = run("views/retornos.py", report=report(spread=30.0))
-    assert "R$ 130,00 porque soma R$ 30,00" in app.caption[1].value
+    assert "R$ 130,00 porque soma R$ 30,00" in app.caption[2].value
 
 
 def test_returns_page_without_a_calculation():
-    assert "clique em calcular" in run("views/retornos.py").info[0].value
+    assert "Envie a sua carteira" in run("views/retornos.py").info[0].value
 
 
 def test_scenarios_in_portuguese_keep_the_names_of_the_user():

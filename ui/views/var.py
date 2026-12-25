@@ -2,9 +2,11 @@ from datetime import date
 
 import streamlit as st
 
+from calculation import header, needs_report
 from charts import value_bars
 from formatting import METHODS, brl, number, percent
 from var_report import (
+    EFFECTS,
     class_table,
     contribution_table,
     contribution_view,
@@ -35,9 +37,9 @@ def show(report: dict) -> None:
 
 def show_total(result: dict, report: dict) -> None:
     var, share, cvar = st.columns(3)
-    var.metric("VaR (R$)", number(result["amount"]))
-    share.metric("Parte da exposição", percent(result["pct"], 2))
-    cvar.metric("CVaR (R$)", number(result["cvar"]))
+    var.metric("VaR (R$)", number(result["amount"]), border=True)
+    share.metric("Parte da exposição", percent(result["pct"], 2), border=True)
+    cvar.metric("CVaR (R$)", number(result["cvar"]), border=True)
     days = result["horizon_days"]
     period = "um dia" if days == 1 else f"{days} dias"
     st.markdown(
@@ -79,7 +81,7 @@ def show_contributions(items: list[dict], confidence: float, days: int, method: 
     # as que mais pesam, para mais ou para menos
     largest = table["component"].abs().nlargest(MAX_BARS).index
     bars = table[table.index.isin(largest)]
-    st.altair_chart(value_bars(bars, "ativo", "component", "texto", "Ativo"), width="stretch")
+    st.altair_chart(value_bars(bars, "ativo", "component", "texto", "Ativo", EFFECTS), width="stretch")
     if len(bars) < len(table):
         st.caption(f"O gráfico mostra as {len(bars)} que mais pesam; a tabela, todas.")
     st.caption(
@@ -89,8 +91,7 @@ def show_contributions(items: list[dict], confidence: float, days: int, method: 
     st.dataframe(contribution_view(table), hide_index=True, width="stretch")
 
 
-st.title("VaR")
-if "report" in st.session_state:
-    show(st.session_state["report"])
-else:
-    st.info("Envie a sua carteira pelo painel lateral e clique em calcular.")
+header("VaR", "Quanto a carteira pode perder em um dia ruim, e de onde vem esse risco.")
+report = needs_report()
+if report:
+    show(report)

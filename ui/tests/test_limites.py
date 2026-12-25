@@ -36,7 +36,7 @@ def test_shows_the_last_calculation_and_starts_at_the_worst_limit(api):
     assert app.selectbox[0].value == "A"
     assert [m.value for m in app.metric] == ["1", "1", "0"]
     assert app.selectbox[1].value.startswith("Ações")
-    assert app.caption[0].value.startswith("25/12/2026 às 09:00")
+    assert app.caption[1].value.startswith("25/12/2026 às 09:00")
 
 
 def test_opens_at_the_portfolio_just_calculated(api):
