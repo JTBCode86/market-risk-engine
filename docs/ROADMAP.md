@@ -78,7 +78,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 
 ## Fase 7 - Limites e Monitoramento
 **Entregáveis:** limites de VaR, alertas de consumo, dashboard.
-- [ ] #38 Cadastro de limites
+- [x] #38 Cadastro de limites (API Java: `/api/limits`, gravado no PostgreSQL com Flyway; um limite por escopo, método, confiança e prazo)
 - [ ] #39 Alertas de consumo
 - [ ] #40 Dashboard de monitoramento
 

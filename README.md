@@ -190,6 +190,28 @@ Limites:
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
 - Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
 
+## Limites de VaR
+
+A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
+
+```powershell
+$limite = @{ scope = "PORTFOLIO"; method = "historical"; confidence = 0.99; horizon_days = 1; amount = 1500 } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/limits -Method Post -ContentType application/json -Body $limite
+```
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/limits` e `GET /api/limits/{id}` | lista todos ou mostra um |
+| `POST /api/limits` | cria |
+| `PUT /api/limits/{id}` | substitui por inteiro |
+| `DELETE /api/limits/{id}` | apaga |
+
+- `scope`: `PORTFOLIO` ou uma classe (`ACAO`, `FII`, `OPCAO`, `CRI`, `CRA`, `DEBENTURE`, `RENDA_FIXA`).
+- `method`, `confidence` e `horizon_days`: os mesmos valores do resultado do VaR. Só pode haver um limite para cada combinação.
+- `warning_pct`: a partir de que parte do limite pedir atenção; 0.8 se não for informado.
+
+Os limites valem para qualquer carteira enviada, porque a API ainda não guarda carteiras. Por enquanto, eles só são gravados: a comparação com o VaR vem na #39.
+
 ## Relatórios em PDF e Excel
 
 `POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [teste rápido](#teste-rápido):

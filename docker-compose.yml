@@ -11,13 +11,18 @@ services:
   postgres:
     image: postgres:16
     ports:
-      - "5432:5432"
+      # so deste computador: a senha e a mesma para todos
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: mre
       POSTGRES_PASSWORD: mre
       POSTGRES_DB: mre
     volumes:
       - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mre -d mre"]
+      interval: 3s
+      retries: 20
 
   engine:
     build: ./engine-python
@@ -35,10 +40,14 @@ services:
     build: ./api-java
     environment:
       ENGINE_URL: http://engine:8000
+      DB_URL: jdbc:postgresql://postgres:5432/mre
     ports:
       - "8080:8080"
     depends_on:
-      - engine
+      engine:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   ui:
     build: ./ui
