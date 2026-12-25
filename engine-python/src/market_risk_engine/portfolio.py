@@ -28,6 +28,13 @@ class OptionKind(str, Enum):
     PUT = "PUT"
 
 
+class ExerciseStyle(str, Enum):
+    AMERICAN = "AMERICAN"
+    """Pode ser exercida ate o vencimento."""
+    EUROPEAN = "EUROPEAN"
+    """So no vencimento."""
+
+
 class Amortization(str, Enum):
     BULLET = "BULLET"
     """Todo o principal no vencimento."""
@@ -46,6 +53,7 @@ class Position(BaseModel):
     strike: float | None = Field(default=None, gt=0)
     option_type: OptionKind | None = None
     underlying: str | None = None
+    exercise_style: ExerciseStyle | None = None
     # credito privado: saldo devedor atualizado por titulo, sem os juros do periodo corrente
     nominal: float | None = Field(default=None, gt=0)
     coupon_months: int | None = None
