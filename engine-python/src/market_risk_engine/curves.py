@@ -56,6 +56,11 @@ class Curve:
         days = self._check(business_days, minimum=0)
         return _unwrap(np.exp(-np.interp(days, self._days, self._log_factors)))
 
+    def shifted(self, shift: ArrayLike) -> Curve:
+        """Mesma curva com `shift` somado as taxas: um valor unico ou um por vertice."""
+        rates = np.asarray(self.rates, dtype=float) + shift
+        return Curve(self.name, self.ref_date, self.business_days, tuple(rates.tolist()))
+
     def _check(self, business_days: ArrayLike, minimum: int) -> np.ndarray:
         days = np.asarray(business_days, dtype=float)
         # a negacao tambem rejeita NaN
