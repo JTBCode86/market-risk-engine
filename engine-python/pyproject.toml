@@ -7,10 +7,10 @@ name = "market-risk-engine"
 version = "0.1.0"
 description = "Servico de calculo de risco de mercado (VaR, CVaR)"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pandas", "scipy", "fastapi", "uvicorn", "openpyxl"]
+dependencies = ["numpy", "pandas", "scipy", "fastapi", "uvicorn", "openpyxl", "reportlab"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "httpx"]
+dev = ["pytest", "ruff", "httpx", "pypdf"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -72,7 +72,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 
 ## Fase 6 - Refino
 **Entregáveis:** relatórios PDF/Excel, cache de dados de mercado, CI/CD e deploy.
-- [ ] #35 Relatórios PDF e Excel
+- [x] #35 Relatórios PDF e Excel (report_content.py, report_pdf.py e report_excel.py; `POST /portfolio/report/pdf` e `/excel` no engine e em `:8080/api/portfolio/report/` na API Java)
 - [x] #36 Cache de dados (cache.py: um download por vez e dados guardados em uso se a fonte falhar; preload.py: o serviço baixa os dados públicos ao iniciar e quando vencem)
 - [ ] #37 CI/CD e deploy
 

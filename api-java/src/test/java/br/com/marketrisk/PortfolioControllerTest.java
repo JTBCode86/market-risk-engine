@@ -2,6 +2,7 @@ package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -135,6 +136,26 @@ class PortfolioControllerTest {
         readTimeout = Duration.ofMillis(300);
         engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/stress");
         post("stress").andExpect(status().isOk());
+    }
+
+    @Test
+    void forwardsReportFilesUnchanged() throws Exception {
+        byte[] file = {'%', 'P', 'D', 'F', 0, (byte) 0xff, (byte) 0x80};
+        for (String format : new String[] {"pdf", "excel"}) {
+            engine.createContext("/portfolio/report/" + format, exchange -> {
+                exchange.getResponseHeaders().set("Content-Type", "application/pdf");
+                exchange.getResponseHeaders()
+                        .set("Content-Disposition", "attachment; filename=\"r.pdf\"");
+                exchange.sendResponseHeaders(200, file.length);
+                exchange.getResponseBody().write(file);
+                exchange.close();
+            });
+            post("report/" + format)
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                    .andExpect(header().string("Content-Disposition", "attachment; filename=\"r.pdf\""))
+                    .andExpect(content().bytes(file));
+        }
     }
 
     @Test

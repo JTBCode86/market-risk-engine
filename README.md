@@ -180,6 +180,22 @@ Limites:
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
 - Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
 
+## Relatórios em PDF e Excel
+
+`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [teste rápido](#teste-rápido):
+
+```powershell
+Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.pdf
+```
+
+```powershell
+Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.xlsx
+```
+
+- O PDF traz um resumo para leitura; o Excel, todos os casos, com uma aba por assunto.
+- Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
+- Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
+
 ## Cache de dados
 
 Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São três fontes: Tesouro, índices (IBGE e BCB) e CVM. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.

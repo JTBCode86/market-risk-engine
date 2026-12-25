@@ -24,7 +24,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/** Encaminha a validacao, o calculo de VaR, o backtest e o stress da carteira ao servico de calculo (engine-python). */
+/** Encaminha os pedidos sobre a carteira ao servico de calculo (engine-python). */
 @RestController
 @RequestMapping("/api/portfolio")
 public class PortfolioController {
@@ -32,7 +32,7 @@ public class PortfolioController {
     private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
 
     private final RestClient engine;
-    /** Limite de resposta maior: o VaR, o backtest e o stress buscam dados em fontes externas. */
+    /** Limite de resposta maior: menos a validacao, todos os calculos buscam dados em fontes externas. */
     private final RestClient varEngine;
 
     public PortfolioController(
@@ -71,6 +71,16 @@ public class PortfolioController {
         return call(varEngine, "/portfolio/stress", payload);
     }
 
+    @PostMapping("/report/pdf")
+    public ResponseEntity<byte[]> pdfReport(@RequestBody Map<String, String> payload) {
+        return call(varEngine, "/portfolio/report/pdf", payload);
+    }
+
+    @PostMapping("/report/excel")
+    public ResponseEntity<byte[]> excelReport(@RequestBody Map<String, String> payload) {
+        return call(varEngine, "/portfolio/report/excel", payload);
+    }
+
     private static ResponseEntity<byte[]> call(
             RestClient client, String path, Map<String, String> payload) {
         try {
@@ -101,13 +111,17 @@ public class PortfolioController {
         return false;
     }
 
-    /** Repassa os bytes e o Content-Type do engine sem converter, preservando os acentos. */
+    /** Repassa os bytes, o Content-Type e o nome do arquivo sem converter, preservando os acentos. */
     private static ResponseEntity<byte[]> forward(
             HttpStatusCode status, HttpHeaders headers, byte[] body) {
         MediaType type = headers == null ? null : headers.getContentType();
-        return ResponseEntity.status(status)
-                .contentType(type == null ? MediaType.APPLICATION_JSON : type)
-                .body(body);
+        String file = headers == null ? null : headers.getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        var response = ResponseEntity.status(status)
+                .contentType(type == null ? MediaType.APPLICATION_JSON : type);
+        if (file != null) {
+            response.header(HttpHeaders.CONTENT_DISPOSITION, file);
+        }
+        return response.body(body);
     }
 
     /** Mesmo formato de erro do engine (FastAPI): {"detail": "..."}. */
