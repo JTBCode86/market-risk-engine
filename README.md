@@ -13,6 +13,8 @@ Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com A�
 
 Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
 
+**Não há login.** O sistema é para uso no próprio computador, e por isso todas as portas só abrem nele (`127.0.0.1`). Não o exponha à rede ou à internet: quem tiver acesso pode mudar os limites, ver o histórico e gastar a sua cota da EODHD.
+
 ### Rodar sem compilar
 
 Cada merge na `main` publica as imagens prontas no GitHub. Só é preciso ter o Docker e uma cópia do repositório:

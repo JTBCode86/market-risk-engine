@@ -90,7 +90,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #43 Dashboard de VaR (total, por classe, marginal, componente)
 - [x] #44 Gráficos: retornos, CVaR, stress, backtesting
 - [x] #45 Tela de limites e alertas
-- [ ] #46 Autenticação e integração com a API Java
+- [x] #46 Integração com a API Java. O login fica de fora: o sistema é de uso local e só abre portas no próprio computador
 - [ ] #47 Testes de interface e deploy
 
 ---
