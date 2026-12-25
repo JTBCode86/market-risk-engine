@@ -124,6 +124,13 @@ class PortfolioControllerTest {
     }
 
     @Test
+    void forwardsBacktestWithTheLongerTimeout() throws Exception {
+        readTimeout = Duration.ofMillis(300);
+        engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/backtest");
+        post("backtest").andExpect(status().isOk());
+    }
+
+    @Test
     void varWaitsLongerThanValidate() throws Exception {
         readTimeout = Duration.ofMillis(300);
         engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/validate");

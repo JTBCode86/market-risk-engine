@@ -67,7 +67,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #30 VaR por classe (class_var.py: `by_class` com o VaR de cada classe isolada e `diversification` em cada resultado do `POST /portfolio/var`)
 - [x] #31 VaR marginal e componente (risk_contribution.py: `contributions` no `POST /portfolio/var`, por posição, nos métodos paramétrico e Monte Carlo)
 - [x] #32 CVaR / Expected Shortfall (var.py: `cvar` e `cvar_pct` em cada resultado e `cvar` por classe no `POST /portfolio/var`, nos três métodos)
-- [ ] #33 Backtesting (Kupiec)
+- [x] #33 Backtesting (Kupiec) (backtest.py; `POST /portfolio/backtest` no engine e `POST :8080/api/portfolio/backtest` na API Java; busca de dados separada em market_history.py)
 - [ ] #34 Stress tests e cenários
 
 ## Fase 6 - Refino

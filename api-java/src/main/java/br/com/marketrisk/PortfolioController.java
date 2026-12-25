@@ -24,7 +24,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/** Encaminha a validacao e o calculo de VaR da carteira ao servico de calculo (engine-python). */
+/** Encaminha a validacao, o calculo de VaR e o backtest da carteira ao servico de calculo (engine-python). */
 @RestController
 @RequestMapping("/api/portfolio")
 public class PortfolioController {
@@ -32,7 +32,7 @@ public class PortfolioController {
     private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
 
     private final RestClient engine;
-    /** Limite de resposta maior: o calculo de VaR busca precos em uma fonte externa. */
+    /** Limite de resposta maior: o VaR e o backtest buscam dados em fontes externas. */
     private final RestClient varEngine;
 
     public PortfolioController(
@@ -59,6 +59,11 @@ public class PortfolioController {
     @PostMapping("/var")
     public ResponseEntity<byte[]> valueAtRisk(@RequestBody Map<String, String> payload) {
         return call(varEngine, "/portfolio/var", payload);
+    }
+
+    @PostMapping("/backtest")
+    public ResponseEntity<byte[]> backtest(@RequestBody Map<String, String> payload) {
+        return call(varEngine, "/portfolio/backtest", payload);
     }
 
     private static ResponseEntity<byte[]> call(
