@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-import uuid
 import zlib
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -23,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from market_risk_engine.business_days import business_days
+from market_risk_engine.cache import update
 
 EODHD_URL = "https://eodhd.com/api/eod/{symbol}?{query}"
 _DEMO = re.compile(r"DEMO\d{0,2}")
@@ -149,45 +149,32 @@ class EodhdPriceProvider:
 
     def _load(self, name: str, start: date, end: date) -> dict[str, float]:
         path = self._dir / f"eodhd_{name}.json"
-        if path.exists():
+
+        def covered() -> bool:
+            if not path.exists():
+                return False
             cached = json.loads(path.read_text(encoding="utf-8"))
-            if cached["start"] <= start.isoformat() and cached["end"] >= end.isoformat():
-                return cached["prices"]
-        query = urlencode({"api_token": self._key, "fmt": "json", "from": start, "to": end})
-        try:
-            content = self._fetch(EODHD_URL.format(symbol=f"{name}.SA", query=query))
-        except HTTPError as exc:
-            if exc.code != 404:
-                # sem o endereco na mensagem, porque ele contem a chave
-                raise PriceSourceError(f"EODHD: {_reason(exc.code)}") from None
-            content = b"[]"
-        except OSError as exc:
-            raise PriceSourceError(f"falha ao consultar a EODHD: {exc}") from exc
-        prices = _parse_eodhd(content, name)
-        temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-        data = {"start": start.isoformat(), "end": end.isoformat(), "prices": prices}
-        temporary.write_text(json.dumps(data), encoding="utf-8")
-        temporary.replace(path)
-        return prices
+            return cached["start"] <= start.isoformat() and cached["end"] >= end.isoformat()
 
+        def download() -> str:
+            query = urlencode({"api_token": self._key, "fmt": "json", "from": start, "to": end})
+            try:
+                content = self._fetch(EODHD_URL.format(symbol=f"{name}.SA", query=query))
+            except HTTPError as exc:
+                if exc.code != 404:
+                    # sem o endereco na mensagem, porque ele contem a chave
+                    raise PriceSourceError(f"EODHD: {_reason(exc.code)}") from None
+                content = b"[]"
+            except OSError as exc:
+                raise PriceSourceError(f"falha ao consultar a EODHD: {exc}") from exc
+            prices = _parse_eodhd(content, name)
+            return json.dumps(
+                {"start": start.isoformat(), "end": end.isoformat(), "prices": prices}
+            )
 
-class CachedPriceProvider:
-    """Cache em disco (parquet-free: CSV) por conjunto de tickers e periodo."""
-
-    def __init__(self, inner: PriceProvider, cache_dir: str | Path):
-        self._inner = inner
-        self._dir = Path(cache_dir)
-        self._dir.mkdir(parents=True, exist_ok=True)
-
-    def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
-        # "incl": data final inclusa; nao reutiliza arquivos antigos, gravados sem ela
-        key = f"{'-'.join(sorted(tickers))}_{start}_{end}_incl.csv"
-        path = self._dir / key
-        if path.exists():
-            return pd.read_csv(path, parse_dates=["date"], index_col="date")[tickers]
-        prices = self._inner.get_prices(tickers, start, end)
-        prices.rename_axis("date").to_csv(path)
-        return prices
+        # sem o periodo inteiro o calculo mudaria em silencio: o erro da fonte sempre sobe
+        update(path, covered, lambda: False, download)
+        return json.loads(path.read_text(encoding="utf-8"))["prices"]
 
 
 def _parse_eodhd(content: bytes, name: str) -> dict[str, float]:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -12,11 +11,14 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 from market_risk_engine.business_days import business_days
+from market_risk_engine.cache import is_fresh, update
 
 BASE_VALUE = 1000.0
 _IPCA_BASE_MONTH = "200006"  # o VNA da NTN-B vale 1000 em 15/07/2000, com o indice de junho
 _SELIC_START = date(2000, 7, 3)  # o VNA da LFT vale 1000 em 01/07/2000, um sabado
 _SGS_MAX_YEARS = 9  # a API do BCB limita consultas diarias a 10 anos
+
+_REFRESH_SECONDS = 6 * 3600
 
 _IPCA_URL = (
     "https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/"
@@ -85,9 +87,15 @@ class IndexProvider:
 
     def _ipca(self, months: set[str]) -> dict[str, float]:
         path = self._dir / "ipca.json"
-        cached = _read_json(path)
-        if months <= cached.keys():
-            return cached
+
+        def published() -> bool:
+            # o mes corrente pode ainda nao ter saido: nao pergunta de novo a cada calculo
+            return months <= _read_json(path).keys() or is_fresh(path, _REFRESH_SECONDS)
+
+        update(path, published, path.exists, self._download_ipca)
+        return _read_json(path)
+
+    def _download_ipca(self) -> str:
         data = _parse_json(self._fetch(_IPCA_URL), "IBGE")
         try:
             series = data[0]["resultados"][0]["series"][0]["serie"]
@@ -97,39 +105,65 @@ class IndexProvider:
             index[_IPCA_BASE_MONTH]
         except (LookupError, TypeError, AttributeError, ValueError) as exc:
             raise IndexSourceError(f"resposta inesperada do IBGE: {exc!r}") from exc
-        _write_json(path, index)
-        return index
+        return json.dumps(index)
 
     def _focus_ipca(self, month: date, ref_date: date) -> float:
-        condition = (
-            f"Indicador eq 'IPCA' and DataReferencia eq '{month:%m/%Y}' "
-            f"and baseCalculo eq 0 and Data le '{ref_date}'"
-        )
-        data = _parse_json(self._fetch(_FOCUS_URL + quote(condition)), "Focus")
-        try:
-            return float(data["value"][0]["Mediana"]) / 100
-        except (LookupError, TypeError, ValueError) as exc:
-            raise IndexSourceError(f"sem projecao do Focus para o IPCA de {month:%m/%Y}") from exc
+        path = self._dir / "focus.json"
+        key = f"{month:%Y%m}_{ref_date}"
+
+        def known() -> bool:
+            return key in _read_json(path)
+
+        def download() -> str:
+            condition = (
+                f"Indicador eq 'IPCA' and DataReferencia eq '{month:%m/%Y}' "
+                f"and baseCalculo eq 0 and Data le '{ref_date}'"
+            )
+            data = _parse_json(self._fetch(_FOCUS_URL + quote(condition)), "Focus")
+            try:
+                median = float(data["value"][0]["Mediana"])
+            except (LookupError, TypeError, ValueError) as exc:
+                raise IndexSourceError(
+                    f"sem projecao do Focus para o IPCA de {month:%m/%Y}"
+                ) from exc
+            return json.dumps(_read_json(path) | {key: median})
+
+        # o Focus sai uma vez por semana e pode completar dias que ja passaram
+        update(path, lambda: known() and is_fresh(path, _REFRESH_SECONDS), known, download)
+        return _read_json(path)[key] / 100
 
     def _selic(self, ref_date: date) -> dict[date, float]:
         path = self._dir / "selic.json"
-        rates = {date.fromisoformat(day): rate for day, rate in _read_json(path).items()}
-        start = max(rates) + timedelta(days=1) if rates else _SELIC_START
         last_needed = ref_date - timedelta(days=1)
-        if business_days(start, ref_date, as_of=ref_date) == 0 or start > last_needed:
-            return rates
-        while start <= last_needed:
-            end = min(date(start.year + _SGS_MAX_YEARS, 12, 31), last_needed)
-            rows = _parse_json(self._fetch(_SELIC_URL.format(start=start, end=end)), "BCB")
-            try:
-                for row in rows:
-                    day = datetime.strptime(row["data"], "%d/%m/%Y").date()
-                    rates[day] = float(row["valor"])
-            except (LookupError, TypeError, ValueError) as exc:
-                raise IndexSourceError(f"resposta inesperada do BCB: {exc!r}") from exc
-            start = end + timedelta(days=1)
-        _write_json(path, {day.isoformat(): rates[day] for day in sorted(rates)})
-        return rates
+
+        def stored() -> dict[date, float]:
+            return {date.fromisoformat(day): rate for day, rate in _read_json(path).items()}
+
+        def next_day(rates: dict[date, float]) -> date:
+            return max(rates) + timedelta(days=1) if rates else _SELIC_START
+
+        def complete() -> bool:
+            start = next_day(stored())
+            return start > last_needed or business_days(start, ref_date, as_of=ref_date) == 0
+
+        def download() -> str:
+            rates = stored()
+            start = next_day(rates)
+            while start <= last_needed:
+                end = min(date(start.year + _SGS_MAX_YEARS, 12, 31), last_needed)
+                rows = _parse_json(self._fetch(_SELIC_URL.format(start=start, end=end)), "BCB")
+                try:
+                    for row in rows:
+                        day = datetime.strptime(row["data"], "%d/%m/%Y").date()
+                        rates[day] = float(row["valor"])
+                except (LookupError, TypeError, ValueError) as exc:
+                    raise IndexSourceError(f"resposta inesperada do BCB: {exc!r}") from exc
+                start = end + timedelta(days=1)
+            return json.dumps({day.isoformat(): rates[day] for day in sorted(rates)})
+
+        # taxas que faltam nao tem substituto: o erro da fonte sempre sobe
+        update(path, complete, lambda: False, download)
+        return stored()
 
 
 def _download(url: str) -> bytes:
@@ -154,13 +188,6 @@ def _parse_json(content: bytes, source: str):
 
 def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def _write_json(path: Path, data: dict) -> None:
-    # grava em arquivo temporario: uma interrupcao nao deixa cache pela metade
-    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(data), encoding="utf-8")
-    temporary.replace(path)
 
 
 def _last_15(day: date) -> date:

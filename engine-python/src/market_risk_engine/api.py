@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from io import StringIO
@@ -24,13 +25,25 @@ from market_risk_engine.market_data import (
 )
 from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
+from market_risk_engine.preload import background_preload
 from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
 
 Report = TypeVar("Report", VarReport, BacktestReport, StressReport)
 
-app = FastAPI(title="market-risk-engine", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # opcional: sem isso, rodar os testes ou o servico local baixaria dados sem ninguem pedir
+    if os.environ.get("MRE_PRELOAD") == "1":
+        with background_preload():
+            yield
+    else:
+        yield
+
+
+app = FastAPI(title="market-risk-engine", version=__version__, lifespan=lifespan)
 
 
 class CsvPayload(BaseModel):

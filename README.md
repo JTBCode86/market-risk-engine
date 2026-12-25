@@ -34,7 +34,7 @@ Cada ticker usa a primeira fonte disponível, todas gratuitas:
 
 ## VaR de renda fixa
 
-O cálculo usa um ano de curvas prefixada e IPCA, montadas com as [taxas do Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto) (dados abertos, licença ODbL). O download é automático e fica em cache fora do Git: o primeiro cálculo pode levar cerca de 1 minuto.
+O cálculo usa um ano de curvas prefixada e IPCA, montadas com as [taxas do Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto) (dados abertos, licença ODbL). O download é automático (veja [Cache de dados](#cache-de-dados)).
 
 Não há curva DI aberta. Os papéis em CDI e os prefixados privados usam a curva prefixada do Tesouro como aproximação.
 
@@ -179,6 +179,14 @@ Limites:
 - Os cenários não têm probabilidade: mostram o tamanho da perda, não a chance de ela acontecer.
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
 - Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
+
+## Cache de dados
+
+Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São três fontes: Tesouro, índices (IBGE e BCB) e CVM. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
+
+- **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
+- **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
+- **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.
 
 ## Roadmap
 
