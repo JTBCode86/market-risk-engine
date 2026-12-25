@@ -120,6 +120,16 @@ O `POST /portfolio/var` também mostra de onde vem o risco, separado por ações
 
 Cada opção fica na classe `OPCAO`, separada da ação que ela protege: a proteção aparece na diversificação. Nos métodos histórico e Monte Carlo, a diversificação pode ser negativa, porque o VaR nem sempre diminui quando se juntam posições.
 
+## Contribuição de cada posição
+
+A lista `contributions` do `POST /portfolio/var` mostra quais posições pesam no risco da carteira:
+
+- `component`: parte do VaR que vem da posição, em R$. A soma de todas é o VaR da carteira. Um valor negativo indica que a posição protege a carteira;
+- `share`: `component` dividido pelo VaR total;
+- `marginal`: quanto o VaR muda, em R$, para cada R$ 1 a mais comprado naquela posição. Vale para mudanças pequenas.
+
+O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um ano tem poucos dias muito ruins para dividir o risco por posição com confiança. No Monte Carlo, a divisão é uma estimativa: em um teste com muita proteção entre as posições, o erro típico chegou a 3% do VaR.
+
 ## Roadmap
 
 - Fase 0: Fundação

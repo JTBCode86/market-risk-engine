@@ -53,6 +53,7 @@ from market_risk_engine.portfolio_var import (
 )
 from market_risk_engine.rate_risk import BASIS_POINT, curve_dv01
 from market_risk_engine.returns import clean_prices, compute_returns
+from market_risk_engine.risk_contribution import ContributionItem, contributions
 from market_risk_engine.shocks import historical_scenarios, standard_scenarios
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
@@ -136,6 +137,7 @@ class VarReport:
     classes: list[ClassExposure]
     by_class: list[ClassVarItem]
     """VaR de cada classe isolada; uma acao e a opcao que a protege ficam em classes separadas."""
+    contributions: list[ContributionItem]
     fixed_income: list[FixedIncomeItem]
     credit: list[CreditItem]
     scenarios: list[ScenarioItem]
@@ -260,6 +262,7 @@ def compute_var_report(
         results=results,
         classes=class_exposures(portfolio),
         by_class=by_class,
+        contributions=contributions(portfolio, by_method, marked, CONFIDENCES),
         fixed_income=fixed_income,
         credit=[m.item for m in marked],
         scenarios=scenarios,

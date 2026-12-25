@@ -178,3 +178,20 @@ def test_spread_goes_to_the_class_of_each_paper(curves):
         # os spreads se somam sem diversificacao, entre papeis e entre classes
         assert sum(i["spread_amount"] for i in items) == pytest.approx(result["spread_amount"])
         assert all(i["amount"] == i["market_amount"] + i["spread_amount"] for i in items)
+
+
+def test_contributions_include_the_spread_of_each_paper(curves):
+    body = _post(CRI + FLOATING).json()
+    for result in body["results"]:
+        if result["method"] == "historical":
+            continue
+        case = (result["method"], result["confidence"], result["horizon_days"])
+        items = [
+            i
+            for i in body["contributions"]
+            if (i["method"], i["confidence"], i["horizon_days"]) == case
+        ]
+        assert [i["ticker"] for i in items] == ["CRI1", "ABCD11"]
+        assert sum(i["component"] for i in items) == pytest.approx(result["amount"])
+        for item in items:
+            assert item["component"] == pytest.approx(item["marginal"] * item["exposure"])
