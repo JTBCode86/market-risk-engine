@@ -110,6 +110,16 @@ O método `monte_carlo` do `POST /portfolio/var` simula 50 mil variações diár
 
 Limite: **os retornos simulados seguem a distribuição normal**, que subestima quedas extremas. O histórico não tem esse limite, mas só conhece os dias do último ano.
 
+## VaR por classe
+
+O `POST /portfolio/var` também mostra de onde vem o risco, separado por ações, FIIs, opções, renda fixa, debêntures, CRI e CRA:
+
+- `classes`: valor de mercado e exposição de cada classe;
+- `by_class`: VaR de cada classe, como se ela fosse a carteira inteira, em todos os métodos, confianças e prazos;
+- `diversification`, em cada item de `results`: soma dos VaR das classes menos o VaR da carteira. É o quanto o risco cai porque as classes não perdem todas no mesmo dia.
+
+Cada opção fica na classe `OPCAO`, separada da ação que ela protege: a proteção aparece na diversificação. Nos métodos histórico e Monte Carlo, a diversificação pode ser negativa, porque o VaR nem sempre diminui quando se juntam posições.
+
 ## Roadmap
 
 - Fase 0: Fundação

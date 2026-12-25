@@ -7,6 +7,7 @@ valores absolutos por ticker), que e igual ao valor de mercado quando so ha posi
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -20,6 +21,7 @@ from market_risk_engine.portfolio import (
 )
 from market_risk_engine.var import VarResult, historical_var
 
+Method = Literal["historical", "parametric", "monte_carlo"]
 _CREDIT_TERMS = ("nominal", "coupon_months", "amortization", "rating", "spread")
 _OPTION_TERMS = ("option_type", "strike", "exercise_style", "price", "underlying_price")
 
@@ -39,13 +41,18 @@ def exposure_key(position: Position) -> str:
     return " ".join(str(part) for part in parts if part is not None)
 
 
-def exposures(portfolio: Portfolio) -> pd.Series:
+def net_exposures(portfolio: Portfolio) -> pd.Series:
     """Exposicao em R$ por ativo (`exposure_key`); soma posicoes repetidas e mantem o sinal das vendidas."""
     totals: dict[str, float] = {}
     for p in portfolio.positions:
         key = exposure_key(p)
         totals[key] = totals.get(key, 0.0) + p.market_value
-    result = pd.Series(totals, dtype=float)
+    return pd.Series(totals, dtype=float)
+
+
+def exposures(portfolio: Portfolio) -> pd.Series:
+    """Como `net_exposures`, mas recusa uma carteira em que tudo se anula."""
+    result = net_exposures(portfolio)
     if not result.any():
         raise ValueError("carteira sem exposicao")
     return result
@@ -85,6 +92,14 @@ def portfolio_historical_var(
     # skipna=False: um retorno ausente deve ser rejeitado, nao contado como zero
     portfolio_returns = (rets * exposure).sum(axis=1, skipna=False) / gross
     return historical_var(portfolio_returns, gross, confidence, horizon_days)
+
+
+def market_var(
+    method: Method, portfolio: Portfolio, returns: pd.DataFrame, confidence: float, horizon: int
+) -> VarResult:
+    """VaR pelo metodo pedido; no Monte Carlo, `returns` sao os cenarios simulados."""
+    compute = portfolio_parametric_var if method == "parametric" else portfolio_historical_var
+    return compute(portfolio, returns, confidence, horizon)
 
 
 def _align(portfolio: Portfolio, returns: pd.DataFrame) -> tuple[pd.Series, pd.DataFrame]:

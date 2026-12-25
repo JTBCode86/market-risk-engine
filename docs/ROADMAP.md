@@ -64,7 +64,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 5 - Consolidação
 **Objetivo:** visão de risco completa da carteira.
 **Entregáveis:** VaR por classe, VaR marginal e componente, CVaR/ES, backtesting (Kupiec), stress tests.
-- [ ] #30 VaR por classe
+- [x] #30 VaR por classe (class_var.py: `by_class` com o VaR de cada classe isolada e `diversification` em cada resultado do `POST /portfolio/var`)
 - [ ] #31 VaR marginal e componente
 - [ ] #32 CVaR / Expected Shortfall
 - [ ] #33 Backtesting (Kupiec)
