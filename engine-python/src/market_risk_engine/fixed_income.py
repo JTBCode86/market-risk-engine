@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from market_risk_engine.bonds import Bond, BondType, price_from_curves
 from market_risk_engine.curve_data import CurveSet
-from market_risk_engine.deposits import Deposit, DepositIndex, price_deposit
+from market_risk_engine.deposits import Deposit, parse_index, price_deposit
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.portfolio import Position
 
@@ -68,10 +68,4 @@ def _unit_value(instrument: Bond | Deposit, curves: CurveSet) -> float:
 def _deposit(position: Position) -> Deposit:
     if position.rate is None:
         raise ValueError("informe a taxa contratada (rate)")
-    name = (position.index or "PRE").strip().upper()
-    try:
-        index = DepositIndex(name)
-    except ValueError:
-        accepted = ", ".join(i.value for i in DepositIndex)
-        raise ValueError(f"indexador {name} desconhecido (use {accepted})") from None
-    return Deposit(index, position.rate, position.maturity)
+    return Deposit(parse_index(position.index or "PRE"), position.rate, position.maturity)

@@ -30,6 +30,16 @@ Depois, `POST /portfolio/var` baixa sozinho os dias novos. Na carteira, use `ass
 
 Os dados da B3 são para uso pessoal: não os redistribua.
 
+## Crédito privado na carteira
+
+Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `maturity`, `rate` e `index`, nas mesmas unidades dos CDBs. Ainda não entram no VaR (Fase 3 em andamento). Colunas opcionais:
+
+| Coluna | Significado | Se ficar vazia |
+|---|---|---|
+| `nominal` | saldo devedor atualizado por título, sem os juros do período corrente | sem valor |
+| `coupon_months` | meses entre pagamentos: `1`, `3`, `6`, `12` ou `0` (só no vencimento) | `6` |
+| `amortization` | `BULLET` (principal no vencimento) ou `LINEAR` (parcelas iguais) | `BULLET` |
+
 ## Roadmap
 
 - Fase 0: Fundação

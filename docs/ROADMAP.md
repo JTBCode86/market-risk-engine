@@ -46,7 +46,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 3 - Crédito Privado
 **Objetivo:** debêntures, CRI e CRA.
 **Entregáveis:** modelo de dados, spread de crédito como fator de risco, marcação a mercado (ANBIMA ou premissas configuráveis), VaR de crédito.
-- [ ] #22 Modelo de dados
+- [x] #22 Modelo de dados (credit.py: contrato e cronograma de debêntures, CRI e CRA; colunas nominal, coupon_months e amortization na carteira)
 - [ ] #23 Spread de crédito como fator
 - [ ] #24 Marcação a mercado
 - [ ] #25 VaR de crédito privado e testes
