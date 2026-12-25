@@ -77,6 +77,10 @@ def test_report_matches_independent_calculation(provider):
         rel = 0.03 if key[0] == "monte_carlo" else 1e-6
         assert results[key]["amount"] == pytest.approx(amount, rel=rel)
         assert results[key]["pct"] == pytest.approx(amount / gross, rel=rel)
+    assert [d["pnl"] for d in body["daily"]] == pytest.approx(pnl)
+    assert (body["daily"][0]["day"], body["daily"][-1]["day"]) == ("2026-01-02", "2026-12-16")
+    for r in body["results"]:
+        assert r["market_cvar"] == pytest.approx(r["cvar"])  # nao ha credito nesta carteira
     assert body["market_value"] == pytest.approx(1100 * 38.5 + 200 * 160 - 300 * 20)
     assert body["gross_exposure"] == pytest.approx(gross)
     assert body["observations"] == 249
