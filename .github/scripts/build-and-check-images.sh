@@ -68,3 +68,6 @@ answer=$("${compose[@]}" exec -T ui python -c "$history")
 echo "$answer"
 grep -q '"status":"BREACHED"' <<<"$answer"
 [ "$(status -X DELETE http://127.0.0.1:8080/api/limits/1)" = 204 ]
+
+# todas as telas, com a API de verdade
+"${compose[@]}" exec -T ui python - < .github/scripts/check-ui.py

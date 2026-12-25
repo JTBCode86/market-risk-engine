@@ -58,6 +58,12 @@ def test_says_when_limits_were_not_checked_or_saved(api, limits, kind, text):
     assert text in getattr(app, kind)[0].value
 
 
+def test_a_portfolio_without_recent_calculations(api):
+    api.answers["limits/portfolios"] = ["A"]
+    api.answers["limits/history"] = []
+    assert "Nenhum cálculo no último ano" in run(PAGE).info[0].value
+
+
 def test_database_failure_is_shown(api):
     api.answers["limits/portfolios"] = (503, {"detail": "banco de dados indisponivel"})
     assert run(PAGE).error[0].value == "banco de dados indisponivel"

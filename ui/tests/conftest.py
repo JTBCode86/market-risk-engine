@@ -39,7 +39,13 @@ class FakeApi:
             raise answer
         response = requests.Response()
         response.status_code, body = answer if isinstance(answer, tuple) else (200, answer)
-        response.json = lambda: body
+
+        def read():
+            if isinstance(body, ValueError):  # a resposta nao e um JSON
+                raise body
+            return body
+
+        response.json = read
         return response
 
     def sent(self, path, method="POST"):

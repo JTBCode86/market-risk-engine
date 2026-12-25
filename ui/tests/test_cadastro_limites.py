@@ -76,6 +76,13 @@ def test_a_refused_limit_keeps_what_was_typed(api, answer, message):
     assert app.number_input[0].value == 2000.0
 
 
+def test_without_the_list_there_is_no_form(api):
+    api.answers["limits"] = (503, {"detail": "banco de dados indisponivel"})
+    app = run(PAGE)
+    assert app.error[0].value == "banco de dados indisponivel"
+    assert not app.button
+
+
 def test_list_in_portuguese(api):
     api.answers["limits"] = [LIMIT]
     assert run(PAGE).dataframe[0].value.iloc[0].tolist() == [
