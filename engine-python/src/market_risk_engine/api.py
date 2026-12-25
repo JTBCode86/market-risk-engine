@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from market_risk_engine import __version__
 from market_risk_engine.curve_data import B3CurveProvider, CurveSourceError, default_cache_dir
+from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
 from market_risk_engine.market_data import PriceProvider, PriceSourceError, YahooPriceProvider
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
@@ -33,6 +34,10 @@ def get_index_provider() -> IndexProvider:
     return IndexProvider(default_cache_dir())
 
 
+def get_cvm_provider() -> CvmPriceProvider:
+    return CvmPriceProvider(default_cache_dir())
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
@@ -50,13 +55,14 @@ def portfolio_var(
     provider: Annotated[PriceProvider, Depends(get_price_provider)],
     curves: Annotated[B3CurveProvider, Depends(get_curve_provider)],
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
+    cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
 ) -> VarReport:
     portfolio = _parse(payload)
     # ate ontem: o preco de hoje ainda pode nao ser o de fechamento
     end = datetime.now(UTC).date() - timedelta(days=1)
     try:
-        return compute_var_report(portfolio, provider, end, curves, indexes)
-    except (PriceSourceError, CurveSourceError, IndexSourceError) as exc:
+        return compute_var_report(portfolio, provider, end, curves, indexes, cvm)
+    except (PriceSourceError, CurveSourceError, IndexSourceError, CvmSourceError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
