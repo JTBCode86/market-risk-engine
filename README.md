@@ -229,6 +229,20 @@ O `status` geral, em `limits.status`, é o pior de todos. Ele também pode ser:
 
 O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa classe, o consumo é zero. O alerta só aparece na resposta da API: não há envio de e-mail, e os relatórios em PDF e Excel não o mostram.
 
+### Painel de monitoramento
+
+Abra <http://localhost:8501>, envie a carteira em CSV, dê um nome a ela e calcule. A tela mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano. Os limites ainda são criados pela API, como acima.
+
+O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. São guardados o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/portfolio/var` com `portfolio` | calcula e grava; `limits.recorded` diz se gravou |
+| `GET /api/limits/portfolios` | nomes das carteiras com histórico |
+| `GET /api/limits/history?portfolio=NOME` | consumo no último ano |
+
+Só entra no histórico o que você calcula: não há cálculo automático diário. Use sempre o mesmo nome para a mesma carteira.
+
 ## Relatórios em PDF e Excel
 
 `POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [teste rápido](#teste-rápido):

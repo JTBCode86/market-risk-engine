@@ -20,10 +20,12 @@ public class LimitMonitor {
     private static final Logger log = LoggerFactory.getLogger(LimitMonitor.class);
 
     private final LimitRepository limits;
+    private final LimitCheckRepository checks;
     private final ObjectMapper json;
 
-    LimitMonitor(LimitRepository limits, ObjectMapper json) {
+    LimitMonitor(LimitRepository limits, LimitCheckRepository checks, ObjectMapper json) {
         this.limits = limits;
+        this.checks = checks;
         this.json = json;
     }
 
@@ -31,8 +33,10 @@ public class LimitMonitor {
      * Acrescenta {@code limits} ao resultado do VaR: a pior situacao em {@code status} e um item
      * por limite. Uma falha aqui nao descarta o calculo: vira {@code UNAVAILABLE}, para que a
      * falta de alerta nunca pareca um limite respeitado.
+     *
+     * @param portfolio nome da carteira no historico; nulo para nao gravar ({@code recorded})
      */
-    public byte[] addTo(byte[] varReport) throws IOException {
+    public byte[] addTo(byte[] varReport, String portfolio) throws IOException {
         if (!(json.readTree(varReport) instanceof ObjectNode report)) {
             throw new IOException("o resultado do VaR nao e um objeto JSON");
         }
@@ -44,12 +48,27 @@ public class LimitMonitor {
             summary.put("status", items.stream().map(LimitUsage::status)
                     .max(Comparator.naturalOrder()).map(Status::name).orElse("NO_LIMITS"));
             summary.set("items", json.valueToTree(items));
+            summary.put("recorded", record(portfolio, items));
         } catch (RuntimeException e) {
             log.error("Falha ao comparar o VaR com os limites", e);
             summary.put("status", "UNAVAILABLE");
             summary.putArray("items");
+            summary.put("recorded", false);
         }
         return json.writeValueAsBytes(report);
+    }
+
+    private boolean record(String portfolio, List<LimitUsage> items) {
+        if (portfolio == null || items.isEmpty()) {
+            return false;
+        }
+        try {
+            checks.save(portfolio, items);
+            return true;
+        } catch (RuntimeException e) {
+            log.error("Falha ao gravar o historico de limites", e);
+            return false;
+        }
     }
 
     private static BigDecimal amount(JsonNode report, VarLimit limit) {

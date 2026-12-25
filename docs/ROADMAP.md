@@ -80,7 +80,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** limites de VaR, alertas de consumo, dashboard.
 - [x] #38 Cadastro de limites (API Java: `/api/limits`, gravado no PostgreSQL com Flyway; um limite por escopo, método, confiança e prazo)
 - [x] #39 Alertas de consumo (campo `limits` na resposta de `/api/portfolio/var`: `OK`, `WARNING` ou `BREACHED`)
-- [ ] #40 Dashboard de monitoramento
+- [x] #40 Dashboard de monitoramento (Streamlit: consumo atual e evolução por limite; histórico gravado por nome de carteira)
 
 ## Fase 8 - Frontend (etapa final)
 **Objetivo:** interface final para o usuário, consumindo a API Java. Hoje existe só um esqueleto Streamlit em `ui/` (Fase 0, #5) para validar o fluxo.

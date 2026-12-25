@@ -32,6 +32,7 @@ import org.springframework.web.client.RestClient;
 public class PortfolioController {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
+    private static final int MAX_NAME = 60;
 
     private final RestClient engine;
     /** Limite de resposta maior: menos a validacao, todos os calculos buscam dados em fontes externas. */
@@ -61,9 +62,19 @@ public class PortfolioController {
         return call(engine, "/portfolio/validate", payload);
     }
 
-    /** O resultado do engine, mais a comparacao com os limites gravados. */
+    /**
+     * O resultado do engine, mais a comparacao com os limites gravados. Com o campo opcional
+     * {@code portfolio}, o consumo entra no historico dessa carteira.
+     */
     @PostMapping("/var")
     public ResponseEntity<byte[]> valueAtRisk(@RequestBody Map<String, String> payload) {
+        // o nome so interessa ao historico: o engine nao o conhece
+        String name = payload.remove("portfolio");
+        String portfolio = name == null || name.isBlank() ? null : name.strip();
+        if (portfolio != null && portfolio.length() > MAX_NAME) {
+            return error(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "portfolio: use um nome com ate " + MAX_NAME + " caracteres");
+        }
         ResponseEntity<byte[]> report = call(varEngine, "/portfolio/var", payload);
         if (!report.getStatusCode().is2xxSuccessful()) {
             return report;
@@ -71,7 +82,8 @@ public class PortfolioController {
         try {
             return ResponseEntity.status(report.getStatusCode())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(limits.addTo(report.getBody() == null ? new byte[0] : report.getBody()));
+                    .body(limits.addTo(
+                            report.getBody() == null ? new byte[0] : report.getBody(), portfolio));
         } catch (IOException e) {
             log.error("Resposta invalida do engine", e);
             return error(HttpStatus.BAD_GATEWAY, "resposta invalida do servico de calculo");
