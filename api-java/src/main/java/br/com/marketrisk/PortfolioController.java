@@ -1,13 +1,27 @@
 package br.com.marketrisk;
 
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 /** Encaminha a validacao da carteira ao servico de calculo (engine-python). */
@@ -15,20 +29,63 @@ import org.springframework.web.client.RestClient;
 @RequestMapping("/api/portfolio")
 public class PortfolioController {
 
+    private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
+
     private final RestClient engine;
 
-    public PortfolioController(@Value("${engine.url}") String engineUrl) {
-        this.engine = RestClient.builder().baseUrl(engineUrl).build();
+    public PortfolioController(
+            @Value("${engine.url}") String engineUrl,
+            @Value("${engine.connect-timeout}") Duration connectTimeout,
+            @Value("${engine.read-timeout}") Duration readTimeout) {
+        var factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(connectTimeout).build());
+        factory.setReadTimeout(readTimeout);
+        this.engine = RestClient.builder().baseUrl(engineUrl).requestFactory(factory).build();
     }
 
     @PostMapping("/validate")
-    public ResponseEntity<String> validate(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<byte[]> validate(@RequestBody Map<String, String> payload) {
         try {
-            String body = engine.post().uri("/portfolio/validate").body(payload)
-                    .retrieve().body(String.class);
-            return ResponseEntity.ok(body);
+            ResponseEntity<byte[]> response = engine.post().uri("/portfolio/validate").body(payload)
+                    .retrieve().toEntity(byte[].class);
+            return forward(response.getStatusCode(), response.getHeaders(), response.getBody());
         } catch (HttpStatusCodeException e) {
-            return ResponseEntity.status(e.getStatusCode()).body(e.getResponseBodyAsString());
+            return forward(e.getStatusCode(), e.getResponseHeaders(), e.getResponseBodyAsByteArray());
+        } catch (ResourceAccessException e) {
+            log.warn("Falha ao chamar o engine: {}", e.getMessage());
+            return isReadTimeout(e)
+                    ? error(HttpStatus.GATEWAY_TIMEOUT, "servico de calculo demorou para responder")
+                    : error(HttpStatus.SERVICE_UNAVAILABLE, "servico de calculo indisponivel");
         }
+    }
+
+    /** Timeout de conexao nao conta: nesse caso o engine esta indisponivel, e nao lento. */
+    private static boolean isReadTimeout(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof HttpConnectTimeoutException) {
+                return false;
+            }
+            // o Spring usa TimeoutException dentro de um IOException; o JDK, HttpTimeoutException
+            if (t instanceof TimeoutException || t instanceof HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Repassa os bytes e o Content-Type do engine sem converter, preservando os acentos. */
+    private static ResponseEntity<byte[]> forward(
+            HttpStatusCode status, HttpHeaders headers, byte[] body) {
+        MediaType type = headers == null ? null : headers.getContentType();
+        return ResponseEntity.status(status)
+                .contentType(type == null ? MediaType.APPLICATION_JSON : type)
+                .body(body);
+    }
+
+    /** Mesmo formato de erro do engine (FastAPI): {"detail": "..."}. */
+    private static ResponseEntity<byte[]> error(HttpStatus status, String detail) {
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"detail\":\"%s\"}".formatted(detail).getBytes(StandardCharsets.UTF_8));
     }
 }
