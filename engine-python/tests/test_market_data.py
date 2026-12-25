@@ -5,7 +5,6 @@ import pandas as pd
 import pytest
 
 from market_risk_engine.market_data import (
-    CachedPriceProvider,
     CsvPriceProvider,
 )
 from market_risk_engine.returns import clean_prices, compute_returns
@@ -70,7 +69,7 @@ def test_clean_rejects_nonpositive_and_short_history():
         clean_prices(_prices(10), min_obs=30)
 
 
-def test_csv_and_cached_provider(tmp_path):
+def test_csv_provider(tmp_path):
     csv = tmp_path / "px.csv"
     _prices().rename_axis("date").to_csv(csv)
     prov = CsvPriceProvider(csv)
@@ -81,29 +80,3 @@ def test_csv_and_cached_provider(tmp_path):
     assert out.index[-1] == pd.Timestamp("2026-02-25")
     period = prov.get_prices(["AAA"], date(2026, 1, 5), date(2026, 1, 7))
     assert [d.day for d in period.index] == [5, 6, 7]
-
-    calls = []
-
-    class Counting:
-        def get_prices(self, tickers, start, end):
-            calls.append(1)
-            return prov.get_prices(tickers, start, end)
-
-    cached = CachedPriceProvider(Counting(), tmp_path / "cache")
-    a = cached.get_prices(["AAA", "BBB"], date(2026, 1, 1), date(2026, 3, 1))
-    b = cached.get_prices(["AAA", "BBB"], date(2026, 1, 1), date(2026, 3, 1))
-    assert len(calls) == 1
-    pd.testing.assert_frame_equal(a, b, check_freq=False, check_names=False)
-
-
-def test_cache_ignores_files_from_exclusive_end_version(tmp_path):
-    start, end = date(2026, 1, 1), date(2026, 1, 5)
-    old = tmp_path / f"AAA_{start}_{end}.csv"
-    old.write_text("date,AAA\n2026-01-02,1.0\n")
-
-    class Inner:
-        def get_prices(self, tickers, start, end):
-            return _prices().loc[pd.Timestamp(start) : pd.Timestamp(end), tickers]
-
-    out = CachedPriceProvider(Inner(), tmp_path).get_prices(["AAA"], start, end)
-    assert out.index[-1] == pd.Timestamp(end)

@@ -23,6 +23,8 @@ services:
     build: ./engine-python
     environment:
       MRE_CACHE_DIR: /cache
+      # baixa os dados publicos ao iniciar e quando vencem
+      MRE_PRELOAD: "1"
       EODHD_API_KEY: ${EODHD_API_KEY:-}
     volumes:
       - engine-cache:/cache

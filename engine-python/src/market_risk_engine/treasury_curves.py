@@ -7,8 +7,6 @@ curva DI aberta: `di` repete a prefixada do Tesouro, que difere do DI pelo premi
 from __future__ import annotations
 
 import io
-import time
-import uuid
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 from pathlib import Path
@@ -20,6 +18,7 @@ from scipy.optimize import brentq
 
 from market_risk_engine.bonds import Bond, BondType
 from market_risk_engine.business_days import business_days
+from market_risk_engine.cache import is_fresh, update
 from market_risk_engine.curve_data import CurveSet, CurveSourceError
 from market_risk_engine.curves import DAYS_PER_YEAR, Curve
 
@@ -100,22 +99,22 @@ class TreasuryCurveProvider:
         return result
 
     def _table(self, end: date) -> pd.DataFrame:
-        cached = pd.read_csv(self._path) if self._path.exists() else None
-        if cached is not None:
-            recent = time.time() - self._path.stat().st_mtime < _REFRESH_SECONDS
-            if recent or cached["day"].max() >= end.isoformat():
-                return cached
-        try:
-            table = parse_treasury_file(self._fetch())
-        except CurveSourceError:
-            # os dados guardados ainda servem se forem recentes; `_quotes` confere
-            if cached is None:
-                raise
-            return cached
-        temporary = self._path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-        table.to_csv(temporary, index=False)
-        temporary.replace(self._path)
-        return table
+        def current() -> bool:
+            if is_fresh(self._path, _REFRESH_SECONDS):
+                return True
+            if not self._path.exists():
+                return False
+            last = date.fromisoformat(pd.read_csv(self._path, usecols=["day"])["day"].max())
+            # sem dia util depois do ultimo guardado, nao ha o que baixar
+            following = last + timedelta(days=1)
+            return last >= end or business_days(following, end + timedelta(days=1)) == 0
+
+        def download() -> str:
+            return parse_treasury_file(self._fetch()).to_csv(index=False, lineterminator="\n")
+
+        # se a fonte falhar, os dados guardados servem se forem recentes; `_quotes` confere
+        update(self._path, current, self._path.exists, download)
+        return pd.read_csv(self._path)
 
 
 def parse_treasury_file(content: bytes) -> pd.DataFrame:
@@ -192,7 +191,8 @@ def _iso(column: Iterable[str]) -> pd.Series:
 
 def _download() -> bytes:
     try:
-        with urlopen(TESOURO_URL, timeout=45) as response:
+        # o servidor ja demorou mais de 30 segundos so para comecar a responder
+        with urlopen(TESOURO_URL, timeout=90) as response:
             return response.read()
     except OSError as exc:  # inclui URLError, HTTPError e timeout
         raise CurveSourceError(f"falha ao baixar as taxas do Tesouro: {exc}") from exc

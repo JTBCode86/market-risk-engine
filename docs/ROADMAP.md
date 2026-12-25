@@ -73,7 +73,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 6 - Refino
 **Entregáveis:** relatórios PDF/Excel, cache de dados de mercado, CI/CD e deploy.
 - [ ] #35 Relatórios PDF e Excel
-- [ ] #36 Cache de dados
+- [x] #36 Cache de dados (cache.py: um download por vez e dados guardados em uso se a fonte falhar; preload.py: o serviço baixa os dados públicos ao iniciar e quando vencem)
 - [ ] #37 CI/CD e deploy
 
 ## Fase 7 - Limites e Monitoramento

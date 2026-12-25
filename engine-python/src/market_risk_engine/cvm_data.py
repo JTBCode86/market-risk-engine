@@ -7,8 +7,6 @@ fundos, aceita so quando ha fundos suficientes e eles concordam.
 from __future__ import annotations
 
 import io
-import time
-import uuid
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,17 +17,25 @@ from urllib.request import urlopen
 
 import pandas as pd
 
+from market_risk_engine.cache import is_fresh, update
+
 CVM_URL = "https://dados.cvm.gov.br/dados/FI/DOC/CDA/DADOS/cda_fi_{month:%Y%m}.zip"
 MIN_FUNDS = 5
 MAX_DISPERSION = 0.01
 _MONTHS_BACK = 3
 # os fundos corrigem os meses recentes, e a CVM republica o arquivo
 _REFRESH_SECONDS = 7 * 24 * 3600
+# quando procurar de novo um mes que ainda nao saiu
+_MISSING_SECONDS = 6 * 3600
 _COLUMNS = ["DT_COMPTC", "TP_APLIC", "CD_ATIVO", "QT_POS_FINAL", "VL_MERC_POS_FINAL"]
 
 
 class CvmSourceError(RuntimeError):
     """A CVM falhou, nao tem arquivo recente ou mudou o formato."""
+
+
+class _NotPublished(CvmSourceError):
+    """O arquivo do mes ainda nao existe."""
 
 
 @dataclass(frozen=True)
@@ -63,22 +69,22 @@ class CvmPriceProvider:
 
     def _load(self, month: date) -> pd.DataFrame | None:
         path = self._dir / f"cvm_debentures_{month:%Y%m}.csv"
-        cached = path.exists()
-        if cached and time.time() - path.stat().st_mtime < _REFRESH_SECONDS:
-            return pd.read_csv(path)
-        try:
-            content = self._fetch(month)
-        except CvmSourceError:
-            if cached:
-                return pd.read_csv(path)
-            raise
-        if content is None:
+        missing = path.with_suffix(".missing")
+        if is_fresh(missing, _MISSING_SECONDS):
             return None
-        table = parse_holdings(content, month)
-        temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-        table.to_csv(temporary, index=False)
-        temporary.replace(path)
-        return table
+
+        def download() -> str:
+            content = self._fetch(month)
+            if content is None:
+                raise _NotPublished(f"{month:%m/%Y}")
+            return parse_holdings(content, month).to_csv(index=False, lineterminator="\n")
+
+        try:
+            update(path, lambda: is_fresh(path, _REFRESH_SECONDS), path.exists, download)
+        except _NotPublished:
+            missing.touch()
+            return None
+        return pd.read_csv(path)
 
 
 def parse_holdings(content: bytes, month: date) -> pd.DataFrame:
