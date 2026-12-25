@@ -51,6 +51,8 @@ class Position(BaseModel):
     coupon_months: int | None = None
     amortization: Amortization | None = None
     rating: str | None = None
+    # spread de mercado sobre a curva (0.015 = 1,5% ao ano)
+    spread: float | None = Field(default=None, gt=-0.1, le=1)
 
     @model_validator(mode="after")
     def check_required_fields(self) -> Position:

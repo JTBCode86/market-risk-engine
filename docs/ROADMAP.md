@@ -48,7 +48,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** modelo de dados, spread de crédito como fator de risco, marcação a mercado (ANBIMA ou premissas configuráveis), VaR de crédito.
 - [x] #22 Modelo de dados (credit.py: contrato e cronograma de debêntures, CRI e CRA; colunas nominal, coupon_months e amortization na carteira)
 - [x] #23 Spread de crédito como fator (credit_spread.py: preço com spread, spread implícito, perda por 0,01 ponto e premissas por papel ou rating em CSV)
-- [ ] #24 Marcação a mercado
+- [x] #24 Marcação a mercado (credit_marking.py: spread da carteira, dos preços de fundos na CVM ou da premissa, com a origem na resposta; cvm_data.py)
 - [ ] #25 VaR de crédito privado e testes
 **Pronto quando:** crédito privado entra no VaR consolidado com premissas documentadas.
 
