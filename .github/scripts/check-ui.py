@@ -41,6 +41,7 @@ def main() -> None:
     app = check(AppTest.from_file("app.py", default_timeout=90).run(), "inicio")
     app.sidebar.text_input[0].set_value(NAME)
     app.sidebar.file_uploader[0].upload("carteira.csv", CSV, "text/csv")
+    app.run().switch_page("views/carteira.py")
     check(app.run(), "carteira")
     assert app.main.metric[0].value == number(40000)
     click(app, "Calcular VaR e conferir limites", "carteira")

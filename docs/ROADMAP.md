@@ -95,7 +95,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 
 **Melhorias depois da fase:**
 - [x] Cores e navegação: tema claro e escuro, menu em grupos, carteira de exemplo com um clique e atalhos entre as telas
-- [ ] Página Sobre: o projeto, o problema que resolve e os cálculos, com exemplos simples
+- [x] Página Sobre: o projeto, o problema que resolve e os cálculos, com exemplos simples
 - [ ] Página Mercado: principais indicadores e links para as fontes de mercado
 
 ---

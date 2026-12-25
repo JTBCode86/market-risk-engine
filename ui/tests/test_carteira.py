@@ -56,7 +56,7 @@ def test_classes_are_added_up_and_sold_options_do_not_break_the_chart():
 
 
 def test_without_a_file_explains_the_format(api):
-    app = run()
+    app = run("views/carteira.py")
     assert "Envie a sua carteira" in app.main.info[0].value
     assert not api.calls
 
@@ -68,6 +68,7 @@ def test_shows_the_portfolio_and_checks_it_only_once(api):
         "items": [position(), position(asset_type="OPCAO", market_value=-234.5)],
     }
     app = upload(run(), b"\xef\xbb\xbfcsv")
+    app.switch_page("views/carteira.py").run()
     values = [metric.value for metric in app.main.metric]
     assert values == ["1.000,00", "1.234,50", "-234,50"]
     assert len(app.main.dataframe[0].value) == 2

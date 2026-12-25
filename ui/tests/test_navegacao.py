@@ -5,7 +5,7 @@ from charts import HELPS_COLOR, HURTS_COLOR, value_bars
 from stress_report import EFFECTS, scenario_table
 
 EXAMPLE = (UI / "carteira_demo.csv").read_text(encoding="utf-8")
-PAGES = ["carteira", "var", "retornos", "stress", "backtesting", "limites"]
+PAGES = ["sobre", "carteira", "var", "retornos", "stress", "backtesting", "limites"]
 PORTFOLIO = {"payload": {"csv": "x"}, "name": "Minha", "summary": {}}
 
 
@@ -14,7 +14,7 @@ def button(app, key=None, label=None):
 
 
 def test_the_example_is_one_click_away_on_every_page(api):
-    for page in PAGES[:-1]:
+    for page in PAGES[1:-1]:
         app = run()
         app.switch_page(f"views/{page}.py").run()
         button(app, "example_here").click().run()
@@ -40,6 +40,7 @@ def test_the_example_replaces_an_invalid_file(api):
     app = run()
     app.sidebar.file_uploader[0].upload("c.csv", b"ruim", "text/csv").run()
     assert "linha 2" in app.error[0].value
+    app.switch_page("views/carteira.py").run()
     api.answers["portfolio/validate"] = valid
     button(app, "example_here").click().run()
     assert not app.error
@@ -67,9 +68,11 @@ def test_every_page_links_to_its_neighbours(api):
         app = run()
         app.switch_page(f"views/{page}.py").run()
         assert not app.exception
-        links.append([link.proto.label for link in app.get("page_link")])
+        labels = [link.proto.label for link in app.get("page_link")]
+        links.append([label for label in labels if not label.startswith("Ver em")])
     assert links == [
-        ["Próxima: VaR"],
+        ["Próxima: Carteira"],
+        ["Anterior: Sobre", "Próxima: VaR"],
         ["Anterior: Carteira", "Próxima: Retornos"],
         ["Anterior: VaR", "Próxima: Stress"],
         ["Anterior: Retornos", "Próxima: Backtesting"],
