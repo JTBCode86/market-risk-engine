@@ -17,7 +17,7 @@ VAR_COLOR, LIMIT_COLOR = "#338ced", "#808080"
 def usage_table(items: list[dict]) -> pd.DataFrame:
     """Uma linha por limite, do maior para o menor consumo."""
     table = pd.DataFrame(items)
-    table["limite"] = [_name(item) for item in items]
+    table["limite"] = [limit_name(item) for item in items]
     table["consumo"] = table["usage"].map(percent)
     table["situacao"] = table["status"].map(STATUSES)
     table["var"] = table["var_amount"].map(brl)
@@ -25,7 +25,8 @@ def usage_table(items: list[dict]) -> pd.DataFrame:
     return table.sort_values("usage", ascending=False, ignore_index=True)
 
 
-def _name(item: dict) -> str:
+def limit_name(item: dict) -> str:
+    """Serve para um limite cadastrado e para um item do consumo."""
     days = item["horizon_days"]
     return (
         f"{SCOPES[item['scope']]}, {_method(item['method'])}, "

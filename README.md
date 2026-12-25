@@ -41,7 +41,7 @@ Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
-- **Limites:** consumo de cada limite e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
+- **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
 
 O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
 
@@ -206,7 +206,7 @@ Limites:
 
 ## Limites de VaR
 
-A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
+A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Para criar, alterar e apagar, use a aba **Cadastro** da tela **Limites**, na [interface](#interface), ou a API. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
 
 ```powershell
 $limite = @{ scope = "PORTFOLIO"; method = "historical"; confidence = 0.99; horizon_days = 1; amount = 1500 } | ConvertTo-Json
@@ -245,7 +245,7 @@ O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa class
 
 ### Painel de monitoramento
 
-Na [interface](#interface), dê um nome à carteira e calcule. A tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano. Os limites ainda são criados pela API, como acima.
+Na [interface](#interface), dê um nome à carteira e calcule. A aba **Consumo** da tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano.
 
 O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. São guardados o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
 

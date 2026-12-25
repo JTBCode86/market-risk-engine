@@ -27,13 +27,14 @@ class FakeApi:
 
     def __init__(self):
         summary = {"positions": 1, "market_value": 1234.5, "items": [position()]}
-        self.answers = {"limits/portfolios": [], "portfolio/validate": summary}
+        self.answers = {"limits": [], "limits/portfolios": [], "portfolio/validate": summary}
         self.calls = []
 
     def __call__(self, method, url, timeout, **kwargs):
         path = url.split("/api/")[1]
-        self.calls.append((path, kwargs))
-        answer = self.answers[path]
+        self.calls.append((method, path, kwargs))
+        # uma resposta so para o metodo, como ("POST", "limits"), vale mais que a do caminho
+        answer = self.answers.get((method, path)) or self.answers[path]
         if isinstance(answer, Exception):
             raise answer
         response = requests.Response()
@@ -41,8 +42,9 @@ class FakeApi:
         response.json = lambda: body
         return response
 
-    def sent(self, path):
-        return [kwargs.get("json") for called, kwargs in self.calls if called == path]
+    def sent(self, path, method="POST"):
+        wanted = (method, path)
+        return [kwargs.get("json") for *called, kwargs in self.calls if tuple(called) == wanted]
 
 
 @pytest.fixture
