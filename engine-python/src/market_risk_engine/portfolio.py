@@ -19,12 +19,20 @@ class AssetType(str, Enum):
     RENDA_FIXA = "RENDA_FIXA"
 
 
-FIXED_INCOME_TYPES = {AssetType.CRI, AssetType.CRA, AssetType.DEBENTURE, AssetType.RENDA_FIXA}
+CREDIT_TYPES = {AssetType.CRI, AssetType.CRA, AssetType.DEBENTURE}
+FIXED_INCOME_TYPES = CREDIT_TYPES | {AssetType.RENDA_FIXA}
 
 
 class OptionKind(str, Enum):
     CALL = "CALL"
     PUT = "PUT"
+
+
+class Amortization(str, Enum):
+    BULLET = "BULLET"
+    """Todo o principal no vencimento."""
+    LINEAR = "LINEAR"
+    """Principal em parcelas iguais, junto com os juros."""
 
 
 class Position(BaseModel):
@@ -38,6 +46,10 @@ class Position(BaseModel):
     strike: float | None = Field(default=None, gt=0)
     option_type: OptionKind | None = None
     underlying: str | None = None
+    # credito privado: saldo devedor atualizado por titulo, sem os juros do periodo corrente
+    nominal: float | None = Field(default=None, gt=0)
+    coupon_months: int | None = None
+    amortization: Amortization | None = None
 
     @model_validator(mode="after")
     def check_required_fields(self) -> Position:

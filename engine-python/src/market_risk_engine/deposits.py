@@ -28,6 +28,25 @@ class DepositIndex(str, Enum):
     """IPCA mais uma taxa anual: 0.06 = IPCA + 6%."""
 
 
+def check_rate(index: DepositIndex, rate: float) -> None:
+    """Recusa taxas em unidade errada, como 110 no lugar de 1.10."""
+    if index is DepositIndex.CDI:
+        if not 0.5 <= rate <= 3:
+            raise ValueError(
+                f"percentual do CDI invalido: {rate} (110% = 1.10; CDI + 2% usa CDI+)"
+            )
+    elif not -1 < rate < 1:
+        raise ValueError(f"taxa invalida: {rate} (13% = 0.13)")
+
+
+def parse_index(name: str) -> DepositIndex:
+    try:
+        return DepositIndex(name.strip().upper())
+    except ValueError:
+        accepted = ", ".join(i.value for i in DepositIndex)
+        raise ValueError(f"indexador {name} desconhecido (use {accepted})") from None
+
+
 @dataclass(frozen=True)
 class Deposit:
     index: DepositIndex
@@ -35,14 +54,7 @@ class Deposit:
     maturity: date
 
     def __post_init__(self) -> None:
-        if self.index is DepositIndex.CDI:
-            # pega os enganos comuns: 110 no lugar de 1.10 e 0.02 no lugar de CDI + 2%
-            if not 0.5 <= self.rate <= 3:
-                raise ValueError(
-                    f"percentual do CDI invalido: {self.rate} (110% = 1.10; CDI + 2% usa CDI+)"
-                )
-        elif not -1 < self.rate < 1:
-            raise ValueError(f"taxa invalida: {self.rate} (13% = 0.13)")
+        check_rate(self.index, self.rate)
 
 
 def price_deposit(deposit: Deposit, curves: CurveSet, accrued_value: float) -> float:
