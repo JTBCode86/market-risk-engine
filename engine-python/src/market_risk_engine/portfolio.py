@@ -6,7 +6,8 @@ from io import StringIO
 from pathlib import Path
 
 import pandas as pd
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field, model_validator
+from pydantic_core import ErrorDetails
 
 
 class AssetType(str, Enum):
@@ -43,6 +44,8 @@ class Amortization(str, Enum):
 
 
 class Position(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     asset_type: AssetType
     ticker: str = Field(min_length=1)
     quantity: float
@@ -83,9 +86,38 @@ class Position(BaseModel):
             raise ValueError(f"{self.asset_type.value} exige: {', '.join(missing)}")
         return self
 
+    @computed_field
     @property
     def market_value(self) -> float:
+        """Negativo em posicao vendida."""
         return self.quantity * self.price
+
+
+REQUIRED_COLUMNS = ("asset_type", "ticker", "quantity", "price")
+CSV_FORMAT = "Use virgula entre as colunas e ponto nos decimais"
+
+
+def _message(error: ErrorDetails) -> str:
+    """Os erros mais comuns em portugues; os demais ficam como o pydantic os escreve."""
+    context = error.get("ctx", {})
+    match error["type"]:
+        case "enum":
+            return f"use {context['expected'].replace(' or ', ', ')}"
+        case "greater_than":
+            return f"deve ser maior que {context['gt']:g}"
+        case "less_than_equal":
+            return f"deve ser no maximo {context['le']:g}"
+        case "float_type" | "float_parsing" | "finite_number":
+            return "deve ser um numero, com ponto nos decimais"
+        case "int_type" | "int_parsing" | "int_from_float":
+            return "deve ser um numero inteiro"
+        case "string_type" | "string_too_short":
+            return "deve ser um texto"
+        case "date_type" | "date_parsing" | "date_from_datetime_parsing":
+            return "deve ser uma data AAAA-MM-DD"
+        case "value_error":
+            return str(context["error"])
+    return error["msg"]
 
 
 class PortfolioValidationError(ValueError):
@@ -104,6 +136,9 @@ class Portfolio(BaseModel):
     @classmethod
     def from_dataframe(cls, df: pd.DataFrame) -> Portfolio:
         df = df.rename(columns=lambda c: str(c).strip().lower())
+        missing = [name for name in REQUIRED_COLUMNS if name not in df.columns]
+        if missing:
+            raise PortfolioValidationError([f"faltam colunas: {', '.join(missing)}. {CSV_FORMAT}"])
         df = df.astype(object).where(df.notna(), None)
         positions: list[Position] = []
         errors: list[str] = []
@@ -113,7 +148,7 @@ class Portfolio(BaseModel):
             except ValidationError as exc:
                 for err in exc.errors():
                     loc = ".".join(str(x) for x in err["loc"]) or "linha"
-                    errors.append(f"linha {i} [{loc}]: {err['msg']}")
+                    errors.append(f"linha {i} [{loc}]: {_message(err)}")
         if errors:
             raise PortfolioValidationError(errors)
         if not positions:
@@ -122,7 +157,11 @@ class Portfolio(BaseModel):
 
     @classmethod
     def from_csv(cls, source: str | Path | StringIO) -> Portfolio:
-        return cls.from_dataframe(pd.read_csv(source))
+        try:
+            table = pd.read_csv(source)
+        except (pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+            raise PortfolioValidationError([f"CSV vazio ou mal formado. {CSV_FORMAT}"]) from exc
+        return cls.from_dataframe(table)
 
     @classmethod
     def from_excel(cls, source: str | Path) -> Portfolio:

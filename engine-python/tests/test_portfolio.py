@@ -38,5 +38,38 @@ def test_api_health_and_validate():
     assert client.get("/health").json()["status"] == "ok"
     ok = client.post("/portfolio/validate", json={"csv": SAMPLE.read_text()})
     assert ok.status_code == 200 and ok.json()["positions"] == 8
+    items = ok.json()["items"]
+    assert len(items) == 8 and items[0]["asset_type"] == "ACAO"
+    assert sum(i["market_value"] for i in items) == pytest.approx(ok.json()["market_value"])
+    option = next(i for i in items if i["asset_type"] == "OPCAO")
+    assert option["market_value"] == -1200 and option["strike"] and option["maturity"]
     bad = client.post("/portfolio/validate", json={"csv": "asset_type,ticker,quantity,price\nACAO,A,1,0\n"})
     assert bad.status_code == 422
+
+
+HEADER = "asset_type,ticker,quantity,price,maturity\n"
+
+
+@pytest.mark.parametrize(
+    ("csv", "message"),
+    [
+        ("", "CSV vazio ou mal formado"),
+        (HEADER + 'ACAO,"DEMO3,1,2,\n', "CSV vazio ou mal formado"),
+        (HEADER, "carteira vazia"),
+        # o Excel em portugues separa por ponto e virgula
+        ("asset_type;ticker;quantity;price\nACAO;DEMO3;10;40,5\n", "faltam colunas: asset_type"),
+        (HEADER + "BTC,A,1,1,\n", "linha 2 [asset_type]: use 'ACAO', 'FII'"),
+        (HEADER + "ACAO,A,1,-5,\n", "linha 2 [price]: deve ser maior que 0"),
+        (HEADER + "ACAO,A,inf,5,\n", "linha 2 [quantity]: deve ser um numero"),
+        (HEADER + "ACAO,A,,5,\n", "linha 2 [quantity]: deve ser um numero"),
+        (HEADER + "ACAO,A,dez,5,\n", "linha 2 [quantity]: deve ser um numero"),
+        (HEADER + "ACAO,,1,5,\n", "linha 2 [ticker]: deve ser um texto"),
+        (HEADER + "RENDA_FIXA,LTN,1,5,01/01/2031\n", "linha 2 [maturity]: deve ser uma data"),
+        (HEADER + "RENDA_FIXA,LTN,1,5,\n", "linha 2 [linha]: RENDA_FIXA exige: maturity"),
+    ],
+)
+def test_file_problems_are_explained(csv, message):
+    response = TestClient(app).post("/portfolio/validate", json={"csv": csv})
+    assert response.status_code == 422
+    assert len(response.json()["detail"]) == 1
+    assert response.json()["detail"][0].startswith(message)

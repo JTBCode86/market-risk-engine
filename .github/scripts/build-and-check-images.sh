@@ -38,7 +38,7 @@ answer=$("${retry[@]}" http://127.0.0.1:8080/api/portfolio/validate \
   -H "Content-Type: application/json" \
   -d '{"csv":"asset_type,ticker,quantity,price\nACAO,DEMO3,10,40\n"}')
 echo "$answer"
-[ "$answer" = '{"positions":1,"market_value":400.0}' ]
+grep -q '^{"positions":1,"market_value":400.0,"items":\[{' <<<"$answer"
 
 # limites no PostgreSQL: cria, recusa repetido e continua la depois de reiniciar
 status() {

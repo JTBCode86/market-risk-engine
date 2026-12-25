@@ -83,10 +83,10 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #40 Dashboard de monitoramento (Streamlit: consumo atual e evolução por limite; histórico gravado por nome de carteira)
 
 ## Fase 8 - Frontend (etapa final)
-**Objetivo:** interface final para o usuário, consumindo a API Java. Hoje existe só um esqueleto Streamlit em `ui/` (Fase 0, #5) para validar o fluxo.
+**Objetivo:** interface final para o usuário, consumindo a API Java. Feita em Streamlit, em `ui/`, com uma tela por assunto e um painel lateral comum para enviar a carteira e calcular.
 **Entregáveis:** stack definida, upload da carteira, dashboard de VaR, gráficos, tela de limites e alertas, autenticação, testes e deploy.
-- [ ] #41 Definir stack (Streamlit evoluído ou React/TypeScript) e design
-- [ ] #42 Upload e visualização da carteira
+- [x] #41 Definir stack (Streamlit evoluído ou React/TypeScript) e design: Streamlit
+- [x] #42 Upload e visualização da carteira (valor por classe e tabela de posições)
 - [ ] #43 Dashboard de VaR (total, por classe, marginal, componente)
 - [ ] #44 Gráficos: retornos, CVaR, stress, backtesting
 - [ ] #45 Tela de limites e alertas
@@ -97,7 +97,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 
 ## Registro de decisões
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
-- Repositório privado `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
+- Interface final em Streamlit, e não em React (#41): o foco do projeto são os cálculos de risco, e o painel de limites já existia. React exigiria refazê-lo e manter mais uma linguagem.
+- Repositório público `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
 
 

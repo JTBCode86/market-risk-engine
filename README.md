@@ -32,6 +32,15 @@ $corpo = @{ csv = "$(Get-Content -Raw examples/carteira_demo.csv)" } | ConvertTo
 Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentType application/json -Body $corpo
 ```
 
+## Interface
+
+Abra <http://localhost:8501> e envie a carteira em CSV pelo painel lateral. Para começar, baixe a carteira de exemplo na própria tela.
+
+- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
+- **Limites:** consumo de cada limite e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
+
+O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
+
 ## Preços de ações e FIIs
 
 Cada ticker usa a primeira fonte disponível, todas gratuitas:
@@ -231,7 +240,7 @@ O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa class
 
 ### Painel de monitoramento
 
-Abra <http://localhost:8501>, envie a carteira em CSV, dê um nome a ela e calcule. A tela mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano. Os limites ainda são criados pela API, como acima.
+Na [interface](#interface), dê um nome à carteira e calcule. A tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano. Os limites ainda são criados pela API, como acima.
 
 O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. São guardados o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
 
