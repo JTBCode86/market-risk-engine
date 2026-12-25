@@ -17,7 +17,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #5 Esqueleto Streamlit (ui/app.py; sobe em container, HTTP 200)
 - [x] #6 README
 - [x] #7 docker-compose (localstack, postgres, engine, api, ui sobem com `docker compose up -d --build`)
-- [ ] #8 Scaffold API Java (api-java/ escrito, Java 21; build não validado: JDK local é 8)
+- [x] #8 Scaffold API Java (api-java/, Java 21; `mvn -B verify` verde no CI e API validada em container: health 200, carteira válida 200 e inválida 422 via engine)
 - [x] #9 Serviço FastAPI + proxy Java: POST :8080/api/portfolio/validate -> engine, validado (200 e 422)
 - [x] #10 Terraform para LocalStack (infra/localstack/main.tf; apply criou 2 buckets S3, 2 filas SQS e 1 secret; rodado via container hashicorp/terraform com --network container:<localstack>)
 **Pronto quando:** `docker compose up` sobe o ambiente, CI verde, `/health` responde nos dois serviços e uma carteira CSV de exemplo é validada.
