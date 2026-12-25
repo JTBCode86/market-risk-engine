@@ -56,7 +56,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Objetivo:** risco não linear.
 **Entregáveis:** Black-Scholes e binomial, gregas, reavaliação completa (full revaluation), VaR Monte Carlo.
 - [x] #26 Precificação (options.py: Black-Scholes, árvore binomial para exercício americano e volatilidade implícita; ainda fora do VaR)
-- [ ] #27 Gregas
+- [x] #27 Gregas (greeks.py: delta, gama, vega, theta e rho por posição, com a volatilidade implícita e o juro da curva; ainda fora da API)
 - [ ] #28 Full revaluation
 - [ ] #29 VaR Monte Carlo e testes
 **Pronto quando:** opções entram no VaR com full revaluation e comparação contra delta-normal.
