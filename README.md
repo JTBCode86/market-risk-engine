@@ -39,6 +39,7 @@ Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentT
 Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie a sua em CSV pelo painel lateral. O menu agrupa as telas por assunto, e no fim de cada uma há atalhos para a anterior e a próxima.
 
 - **Sobre:** o que o sistema faz, o problema que resolve e cada cálculo com um exemplo simples. É a tela inicial.
+- **Mercado:** Selic, IPCA, dólar e euro no último ano, e links para acompanhar bolsa, juros, economia e notícias (veja [Indicadores de mercado](#indicadores-de-mercado)).
 - **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
 - **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
@@ -278,12 +279,27 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post 
 - Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
 - Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
 
+## Indicadores de mercado
+
+`GET /api/market/indicators` devolve o último ano de cada indicador, em `indicators`; `missing` lista os que estão fora do ar.
+
+| `name` | Indicador | Fonte |
+|---|---|---|
+| `selic_target` | meta da Selic, em % ao ano | [Banco Central, série 432](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom) |
+| `selic` | Selic efetiva, em % ao ano | [Banco Central, série 1178](https://dadosabertos.bcb.gov.br/dataset/1178-taxa-de-juros---selic-anualizada-base-252) |
+| `ipca_12m` | IPCA acumulado em 12 meses, em % | [IBGE, tabela 1737](https://sidra.ibge.gov.br/tabela/1737) |
+| `usd` | dólar em R$, venda da PTAX | [Banco Central, série 1](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario) |
+| `eur` | euro em R$, venda da PTAX | [Banco Central, boletins de câmbio](https://dadosabertos.bcb.gov.br/dataset/taxas-de-cambio-todos-os-boletins-diarios) |
+
+Os dados do Banco Central são abertos, com licença ODbL. O Ibovespa e o CDI pertencem à B3 e aparecem só como links.
+
 ## Cache de dados
 
-Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São três fontes: Tesouro, índices (IBGE e BCB) e CVM. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
+Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São quatro grupos: Tesouro, índices (IBGE e BCB), CVM e indicadores de mercado. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
 
 - **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
 - **Conexão recusada pelo Tesouro:** acontece às vezes. O sistema tenta de novo sozinho, até duas vezes, antes de mostrar erro.
+- **Indicadores de mercado:** são buscados de novo depois de uma hora. Com a fonte fora do ar, a tela mostra os últimos guardados, com a data de cada um.
 - **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
 - **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.
 

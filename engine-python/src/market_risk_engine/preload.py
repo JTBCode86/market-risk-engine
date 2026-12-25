@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from market_risk_engine.curve_data import default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.index_data import IndexProvider
+from market_risk_engine.indicators import IndicatorProvider
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
 # so confere as datas; o download acontece quando o cache vence
@@ -23,7 +24,11 @@ _log = logging.getLogger(__name__)
 
 
 def preload(
-    curves: TreasuryCurveProvider, indexes: IndexProvider, cvm: CvmPriceProvider, day: date
+    curves: TreasuryCurveProvider,
+    indexes: IndexProvider,
+    cvm: CvmPriceProvider,
+    indicators: IndicatorProvider,
+    day: date,
 ) -> None:
     """Atualiza o que estiver vencido; a falha de uma fonte nao impede as outras."""
 
@@ -40,6 +45,7 @@ def preload(
     attempt(lambda: indexes.ntnb_vna(ref_date))
     attempt(lambda: indexes.lft_vna(ref_date))
     attempt(lambda: cvm.get_prices(ref_date))
+    attempt(lambda: indicators.get(datetime.now(UTC).date()))
 
 
 @contextmanager
@@ -49,7 +55,8 @@ def background_preload() -> Iterator[None]:
 
     def run() -> None:
         folder = default_cache_dir()
-        sources = TreasuryCurveProvider(folder), IndexProvider(folder), CvmPriceProvider(folder)
+        providers = TreasuryCurveProvider, IndexProvider, CvmPriceProvider, IndicatorProvider
+        sources = [provider(folder) for provider in providers]
         while not stop.is_set():
             preload(*sources, datetime.now(UTC).date() - timedelta(days=1))
             stop.wait(CHECK_SECONDS)

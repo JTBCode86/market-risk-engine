@@ -8,12 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from test_cvm_data import GOOD
 from test_index_data import FakeSources
+from test_indicators import FakeIndicators
 from test_treasury_curves import QUOTES, WED, Fetch
 
 from market_risk_engine import api, cache, preload
 from market_risk_engine.curve_data import CurveSourceError
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
+from market_risk_engine.indicators import IndicatorProvider
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
 DAY = date(2026, 12, 23)
@@ -150,6 +152,7 @@ def test_cvm_remembers_that_a_month_is_not_published(tmp_path, clock):
 
 def test_preload_fills_every_cache_and_later_requests_download_nothing(tmp_path):
     fetch, sources, months = Fetch({WED: QUOTES}), FakeSources(), []
+    indicators = FakeIndicators()
 
     def cvm(month):
         months.append(month)
@@ -159,14 +162,15 @@ def test_preload_fills_every_cache_and_later_requests_download_nothing(tmp_path)
         TreasuryCurveProvider(tmp_path, fetch),
         IndexProvider(tmp_path, sources),
         CvmPriceProvider(tmp_path, cvm),
+        IndicatorProvider(tmp_path, indicators),
     )
     preload.preload(*providers, DAY)
-    before = (fetch.calls, len(sources.urls), len(months))
+    before = (fetch.calls, len(sources.urls), len(months), len(indicators.urls))
     assert min(before) > 0
     preload.preload(*providers, DAY)
     providers[1].ntnb_vna(WED)
     providers[1].lft_vna(WED)
-    assert (fetch.calls, len(sources.urls), len(months)) == before
+    assert (fetch.calls, len(sources.urls), len(months), len(indicators.urls)) == before
 
 
 def test_preload_continues_after_a_failure(tmp_path, caplog):
@@ -176,6 +180,7 @@ def test_preload_continues_after_a_failure(tmp_path, caplog):
         TreasuryCurveProvider(tmp_path, fetch),
         IndexProvider(tmp_path, sources),
         CvmPriceProvider(tmp_path, lambda month: GOOD),
+        IndicatorProvider(tmp_path, FakeIndicators()),
         DAY,
     )
     assert "Tesouro fora do ar" in caplog.text

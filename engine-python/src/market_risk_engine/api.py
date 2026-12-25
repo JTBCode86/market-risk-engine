@@ -16,6 +16,7 @@ from market_risk_engine.backtest import BacktestReport, compute_backtest
 from market_risk_engine.curve_data import CurveSourceError, default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
+from market_risk_engine.indicators import IndicatorProvider, MarketIndicators
 from market_risk_engine.market_data import (
     CsvPriceProvider,
     EodhdPriceProvider,
@@ -90,9 +91,23 @@ def get_cvm_provider() -> CvmPriceProvider:
     return CvmPriceProvider(default_cache_dir())
 
 
+def get_indicator_provider() -> IndicatorProvider:
+    return IndicatorProvider(default_cache_dir())
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/market/indicators")
+def market_indicators(
+    indicators: Annotated[IndicatorProvider, Depends(get_indicator_provider)],
+) -> MarketIndicators:
+    try:
+        return indicators.get(datetime.now(UTC).date())
+    except IndexSourceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.post("/portfolio/validate")

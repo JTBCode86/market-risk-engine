@@ -90,6 +90,17 @@ class PortfolioControllerTest {
     }
 
     @Test
+    void forwardsMarketIndicators() throws Exception {
+        engineResponds("/market/indicators", 200, "application/json", "{\"missing\":[\"eur\"]}");
+        MockMvcBuilders.standaloneSetup(new MarketController(client())).build()
+                .perform(MockMvcRequestBuilders.get("/api/market/indicators"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.missing[0]").value("eur"));
+        assertThat(received.get()).isEmpty();
+    }
+
+    @Test
     void returns503WhenEngineIsDown() throws Exception {
         engine.stop(0);
         validate()
@@ -245,6 +256,12 @@ class PortfolioControllerTest {
         });
     }
 
+    private EngineClient client() {
+        String url = "http://" + engine.getAddress().getAddress().getHostAddress()
+                + ":" + engine.getAddress().getPort();
+        return new EngineClient(url, Duration.ofSeconds(5), readTimeout, varReadTimeout);
+    }
+
     private ResultActions validate() throws Exception {
         return post("validate");
     }
@@ -258,12 +275,7 @@ class PortfolioControllerTest {
     }
 
     private ResultActions post(String operation, String body) throws Exception {
-        String url = "http://" + engine.getAddress().getAddress().getHostAddress()
-                + ":" + engine.getAddress().getPort();
-        var controller =
-                new PortfolioController(
-                        url, Duration.ofSeconds(5), readTimeout, varReadTimeout, limits);
-        return MockMvcBuilders.standaloneSetup(controller).build()
+        return MockMvcBuilders.standaloneSetup(new PortfolioController(client(), limits)).build()
                 .perform(MockMvcRequestBuilders.post("/api/portfolio/" + operation)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body));
