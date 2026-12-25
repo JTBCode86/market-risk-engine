@@ -29,7 +29,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] #12 Retornos e dados faltantes (returns.py: clean_prices, compute_returns log/simple)
 - [x] #13 VaR histórico (var.py: historical_var; quantil das perdas, 95%/99%, raiz do tempo para 10 dias)
 - [x] #14 VaR paramétrico (var.py: parametric_var; normal, média zero, desvio padrão amostral)
-- [ ] #15 Covariância e VaR da carteira
+- [x] #15 Covariância e VaR da carteira (portfolio_var.py: covariance_matrix, portfolio_historical_var, portfolio_parametric_var; só ACAO e FII)
 - [ ] #16 Endpoint de cálculo e testes
 **Pronto quando:** carteira de ações/FIIs retorna VaR em R$ e %, validado contra cálculo independente em testes.
 
