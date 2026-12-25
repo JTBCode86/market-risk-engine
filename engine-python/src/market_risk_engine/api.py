@@ -1,18 +1,26 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from io import StringIO
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from market_risk_engine import __version__
+from market_risk_engine.market_data import PriceProvider, PriceSourceError, YahooPriceProvider
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError
+from market_risk_engine.var_report import VarReport, compute_var_report
 
 app = FastAPI(title="market-risk-engine", version=__version__)
 
 
 class CsvPayload(BaseModel):
     csv: str
+
+
+def get_price_provider() -> PriceProvider:
+    return YahooPriceProvider()
 
 
 @app.get("/health")
@@ -22,8 +30,27 @@ def health() -> dict[str, str]:
 
 @app.post("/portfolio/validate")
 def validate_portfolio(payload: CsvPayload) -> dict[str, float | int]:
+    portfolio = _parse(payload)
+    return {"positions": len(portfolio.positions), "market_value": portfolio.market_value}
+
+
+@app.post("/portfolio/var")
+def portfolio_var(
+    payload: CsvPayload, provider: Annotated[PriceProvider, Depends(get_price_provider)]
+) -> VarReport:
+    portfolio = _parse(payload)
+    # ate ontem: o preco de hoje ainda pode nao ser o de fechamento
+    end = datetime.now(UTC).date() - timedelta(days=1)
     try:
-        portfolio = Portfolio.from_csv(StringIO(payload.csv))
+        return compute_var_report(portfolio, provider, end)
+    except PriceSourceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _parse(payload: CsvPayload) -> Portfolio:
+    try:
+        return Portfolio.from_csv(StringIO(payload.csv))
     except PortfolioValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors) from exc
-    return {"positions": len(portfolio.positions), "market_value": portfolio.market_value}
