@@ -1,8 +1,9 @@
+# Todas as portas abrem so neste computador (127.0.0.1): nenhum servico tem login.
 services:
   localstack:
     image: localstack/localstack:3
     ports:
-      - "4566:4566"
+      - "127.0.0.1:4566:4566"
     environment:
       SERVICES: s3,sqs,sns,secretsmanager,lambda,events
     volumes:
@@ -11,7 +12,6 @@ services:
   postgres:
     image: postgres:16
     ports:
-      # so deste computador: a senha e a mesma para todos
       - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: mre
@@ -34,7 +34,7 @@ services:
     volumes:
       - engine-cache:/cache
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   api:
     build: ./api-java
@@ -42,7 +42,7 @@ services:
       ENGINE_URL: http://engine:8000
       DB_URL: jdbc:postgresql://postgres:5432/mre
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       engine:
         condition: service_started
@@ -54,7 +54,7 @@ services:
     environment:
       API_URL: http://api:8080/api
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     depends_on:
       - api
 
