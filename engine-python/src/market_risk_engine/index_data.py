@@ -1,0 +1,176 @@
+"""Valor nominal atualizado (VNA) dos titulos publicos: IPCA do IBGE; Selic e Focus do BCB."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import urlopen
+
+from market_risk_engine.business_days import business_days
+
+BASE_VALUE = 1000.0
+_IPCA_BASE_MONTH = "200006"  # o VNA da NTN-B vale 1000 em 15/07/2000, com o indice de junho
+_SELIC_START = date(2000, 7, 3)  # o VNA da LFT vale 1000 em 01/07/2000, um sabado
+_SGS_MAX_YEARS = 9  # a API do BCB limita consultas diarias a 10 anos
+
+_IPCA_URL = (
+    "https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/"
+    f"{_IPCA_BASE_MONTH}-210012/variaveis/2266?localidades=N1[all]"
+)
+_SELIC_URL = (
+    "https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados"
+    "?formato=json&dataInicial={start:%d/%m/%Y}&dataFinal={end:%d/%m/%Y}"
+)
+_FOCUS_URL = (
+    "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/"
+    "ExpectativaMercadoMensais?$top=1&$format=json&$orderby=Data%20desc&$filter="
+)
+
+
+class IndexSourceError(RuntimeError):
+    """IBGE ou BCB falhou, mudou o formato ou ainda nao publicou o dado."""
+
+
+class IndexProvider:
+    """Busca os indices e guarda em `cache_dir` o que ja foi publicado."""
+
+    def __init__(self, cache_dir: str | Path, fetch: Callable[[str], bytes] | None = None):
+        self._dir = Path(cache_dir)
+        self._dir.mkdir(parents=True, exist_ok=True)
+        self._fetch = fetch or _download
+
+    def ntnb_vna(self, ref_date: date) -> float:
+        """VNA da NTN-B: IPCA ate o ultimo dia 15 e, depois dele, pro rata por dia util.
+
+        O pro rata usa o IPCA do mes se ja publicado, senao a mediana do Focus em `ref_date`.
+        """
+        last_15 = _last_15(ref_date)
+        next_15 = _add_month(last_15)
+        # o indice de um mes corrige o VNA no dia 15 do mes seguinte
+        known, following = _month(_add_month(last_15, -1)), _month(last_15)
+        index = self._ipca({known, following} if ref_date > last_15 else {known})
+        if known not in index:
+            raise IndexSourceError(f"IPCA de {known} ainda nao publicado")
+        vna = BASE_VALUE * index[known] / index[_IPCA_BASE_MONTH]
+        if ref_date == last_15:
+            return vna
+        if following in index:
+            growth = index[following] / index[known]
+        else:
+            growth = 1 + self._focus_ipca(last_15, ref_date)
+        elapsed = business_days(last_15, ref_date, as_of=ref_date)
+        total = business_days(last_15, next_15, as_of=ref_date)
+        return vna * growth ** (elapsed / total)
+
+    def lft_vna(self, ref_date: date) -> float:
+        """VNA da LFT: Selic acumulada ate o dia util anterior a `ref_date`."""
+        if ref_date <= _SELIC_START:
+            raise ValueError(f"a LFT exige data depois de {_SELIC_START}")
+        rates = {day: rate for day, rate in self._selic(ref_date).items() if day < ref_date}
+        expected = business_days(_SELIC_START, ref_date, as_of=ref_date)
+        if len(rates) != expected:
+            raise IndexSourceError(
+                f"Selic incompleta ate {ref_date}: {len(rates)} de {expected} dias uteis; "
+                "a taxa de um dia sai no dia util seguinte"
+            )
+        vna = BASE_VALUE
+        for day in sorted(rates):
+            vna *= round(1 + rates[day] / 100, 8)
+        return vna
+
+    def _ipca(self, months: set[str]) -> dict[str, float]:
+        path = self._dir / "ipca.json"
+        cached = _read_json(path)
+        if months <= cached.keys():
+            return cached
+        data = _parse_json(self._fetch(_IPCA_URL), "IBGE")
+        try:
+            series = data[0]["resultados"][0]["series"][0]["serie"]
+            index = {month: float(value) for month, value in series.items()}
+            if not all(value > 0 for value in index.values()):
+                raise ValueError("indice nao positivo")
+            index[_IPCA_BASE_MONTH]
+        except (LookupError, TypeError, AttributeError, ValueError) as exc:
+            raise IndexSourceError(f"resposta inesperada do IBGE: {exc!r}") from exc
+        _write_json(path, index)
+        return index
+
+    def _focus_ipca(self, month: date, ref_date: date) -> float:
+        condition = (
+            f"Indicador eq 'IPCA' and DataReferencia eq '{month:%m/%Y}' "
+            f"and baseCalculo eq 0 and Data le '{ref_date}'"
+        )
+        data = _parse_json(self._fetch(_FOCUS_URL + quote(condition)), "Focus")
+        try:
+            return float(data["value"][0]["Mediana"]) / 100
+        except (LookupError, TypeError, ValueError) as exc:
+            raise IndexSourceError(f"sem projecao do Focus para o IPCA de {month:%m/%Y}") from exc
+
+    def _selic(self, ref_date: date) -> dict[date, float]:
+        path = self._dir / "selic.json"
+        rates = {date.fromisoformat(day): rate for day, rate in _read_json(path).items()}
+        start = max(rates) + timedelta(days=1) if rates else _SELIC_START
+        last_needed = ref_date - timedelta(days=1)
+        if business_days(start, ref_date, as_of=ref_date) == 0 or start > last_needed:
+            return rates
+        while start <= last_needed:
+            end = min(date(start.year + _SGS_MAX_YEARS, 12, 31), last_needed)
+            rows = _parse_json(self._fetch(_SELIC_URL.format(start=start, end=end)), "BCB")
+            try:
+                for row in rows:
+                    day = datetime.strptime(row["data"], "%d/%m/%Y").date()
+                    rates[day] = float(row["valor"])
+            except (LookupError, TypeError, ValueError) as exc:
+                raise IndexSourceError(f"resposta inesperada do BCB: {exc!r}") from exc
+            start = end + timedelta(days=1)
+        _write_json(path, {day.isoformat(): rates[day] for day in sorted(rates)})
+        return rates
+
+
+def _download(url: str) -> bytes:
+    try:
+        with urlopen(url, timeout=30) as response:
+            return response.read()
+    except HTTPError as exc:
+        # o SGS responde 404 quando nao ha taxa no periodo pedido
+        if exc.code == 404 and "bcdata.sgs" in url:
+            return b"[]"
+        raise IndexSourceError(f"falha ao baixar indices: {exc}") from exc
+    except OSError as exc:
+        raise IndexSourceError(f"falha ao baixar indices: {exc}") from exc
+
+
+def _parse_json(content: bytes, source: str):
+    try:
+        return json.loads(content)
+    except ValueError as exc:
+        raise IndexSourceError(f"resposta inesperada: {source} nao devolveu JSON") from exc
+
+
+def _read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    # grava em arquivo temporario: uma interrupcao nao deixa cache pela metade
+    temporary = path.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(data), encoding="utf-8")
+    temporary.replace(path)
+
+
+def _last_15(day: date) -> date:
+    return day.replace(day=15) if day.day >= 15 else _add_month(day.replace(day=15), -1)
+
+
+def _add_month(day: date, months: int = 1) -> date:
+    index = day.year * 12 + day.month - 1 + months
+    return date(index // 12, index % 12 + 1, day.day)
+
+
+def _month(day: date) -> str:
+    return f"{day:%Y%m}"
