@@ -66,7 +66,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 **Entregáveis:** VaR por classe, VaR marginal e componente, CVaR/ES, backtesting (Kupiec), stress tests.
 - [x] #30 VaR por classe (class_var.py: `by_class` com o VaR de cada classe isolada e `diversification` em cada resultado do `POST /portfolio/var`)
 - [x] #31 VaR marginal e componente (risk_contribution.py: `contributions` no `POST /portfolio/var`, por posição, nos métodos paramétrico e Monte Carlo)
-- [ ] #32 CVaR / Expected Shortfall
+- [x] #32 CVaR / Expected Shortfall (var.py: `cvar` e `cvar_pct` em cada resultado e `cvar` por classe no `POST /portfolio/var`, nos três métodos)
 - [ ] #33 Backtesting (Kupiec)
 - [ ] #34 Stress tests e cenários
 
