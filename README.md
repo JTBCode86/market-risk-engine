@@ -39,6 +39,9 @@ Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `matu
 | `nominal` | saldo devedor atualizado por título, sem os juros do período corrente | sem valor |
 | `coupon_months` | meses entre pagamentos: `1`, `3`, `6`, `12` ou `0` (só no vencimento) | `6` |
 | `amortization` | `BULLET` (principal no vencimento) ou `LINEAR` (parcelas iguais) | `BULLET` |
+| `rating` | rating do papel, para buscar a premissa de spread | `SEM_RATING` |
+
+As premissas de spread ficam em `engine-python/src/market_risk_engine/data/credit_assumptions.csv`. **Os valores que vêm no projeto são só exemplos: revise-os antes de confiar no resultado.** Para usar o seu arquivo, informe o caminho em `MRE_CREDIT_ASSUMPTIONS`. Uma linha com `scope` = `TICKER` vale mais que a do rating.
 
 ## Roadmap
 

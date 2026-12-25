@@ -50,6 +50,7 @@ class Position(BaseModel):
     nominal: float | None = Field(default=None, gt=0)
     coupon_months: int | None = None
     amortization: Amortization | None = None
+    rating: str | None = None
 
     @model_validator(mode="after")
     def check_required_fields(self) -> Position:
