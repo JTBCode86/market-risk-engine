@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import norm
 
 from market_risk_engine.var import historical_var, parametric_var
 
@@ -102,3 +103,44 @@ def test_historical_var_requires_enough_history_for_confidence():
 def test_invalid_inputs_are_rejected(method, kwargs):
     with pytest.raises(ValueError):
         method(**{"returns": _uniform_returns(), "value": 1_000, **kwargs})
+
+
+def test_historical_cvar_averages_the_worst_days():
+    # 250 dias a 99%: a cauda tem 2,5 dias
+    losses = np.r_[np.zeros(246), 10.0, 20, 30, 40]
+    result = historical_var(pd.Series(-losses / 1000), 1000, 0.99)
+    assert result.cvar == pytest.approx((40 + 30 + 0.5 * 20) / 2.5)
+    # 100 dias a 95%: exatamente os 5 piores
+    losses = np.arange(1.0, 101)
+    result = historical_var(pd.Series(-losses / 1000), 1000, 0.95, 10)
+    assert result.cvar == pytest.approx(98 * math.sqrt(10))
+
+
+@pytest.mark.parametrize("confidence", [0.95, 0.99])
+def test_parametric_cvar_matches_numerical_integral(confidence):
+    returns = pd.Series(np.random.default_rng(1).normal(0, 0.02, 300))
+    result = parametric_var(returns, -1000, confidence)
+    # media dos quantis alem da confianca, por integracao numerica
+    levels = confidence + (np.arange(200_000) + 0.5) / 200_000 * (1 - confidence)
+    expected = norm.ppf(levels).mean() * returns.std() * 1000
+    assert result.cvar == pytest.approx(expected, rel=1e-4)
+
+
+def test_cvar_methods_agree_on_normal_returns_and_differ_on_fat_tails():
+    rng = np.random.default_rng(3)
+    normal = pd.Series(rng.normal(0, 0.01, 200_000))
+    fat = pd.Series(rng.standard_t(3, 200_000) * 0.01)
+    assert historical_var(normal, 1, 0.99).cvar == pytest.approx(
+        parametric_var(normal, 1, 0.99).cvar, rel=0.02
+    )
+    assert historical_var(fat, 1, 0.99).cvar > 1.3 * parametric_var(fat, 1, 0.99).cvar
+
+
+@pytest.mark.parametrize("size", range(100, 131))
+def test_cvar_is_never_below_var(size):
+    returns = pd.Series(np.random.default_rng(size).normal(0.001, 0.01, size))
+    for confidence in (0.95, 0.99):
+        result = historical_var(returns, 1000, confidence)
+        assert result.cvar >= result.amount
+    gains = historical_var(pd.Series(np.full(size, 0.01)), 1000)
+    assert (gains.amount, gains.cvar) == (0, 0)

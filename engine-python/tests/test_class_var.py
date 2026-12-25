@@ -92,3 +92,36 @@ def test_opposite_classes_reduce_the_total():
     items = class_var(portfolio, {"parametric": {1: returns}}, [], [0.95])
     assert [i.amount for i in items] == pytest.approx([1.645 * moves.std(ddof=1) * 100] * 2, rel=1e-3)
     assert portfolio_parametric_var(portfolio, returns).amount == pytest.approx(0, abs=1e-6)
+
+
+def test_cvar_of_portfolio_and_classes(market):  # noqa: F811
+    body = _post(STOCK + FUND).json()
+    prices = market.stocks.prices.to_numpy()
+    returns = prices[1:] / prices[:-1] - 1
+    pnl = {
+        "ACAO": returns @ [500 * 40, 0],
+        "FII": returns @ [0, 100 * 100],
+        "total": returns @ [500 * 40, 100 * 100],
+    }
+
+    def expected(name, method, confidence, h):
+        tail = 1 - confidence
+        if method == "historical":
+            losses, size = sorted(-pnl[name], reverse=True), len(returns) * tail
+            whole = int(size)
+            daily = (sum(losses[:whole]) + (size - whole) * losses[whole]) / size
+        else:
+            daily = norm.pdf(norm.ppf(confidence)) / tail * pnl[name].std(ddof=1)
+        return daily * math.sqrt(h)
+
+    for key, item in _items(body).items():
+        rel = 0.03 if key[1] == "monte_carlo" else 1e-6
+        assert item["cvar"] == pytest.approx(expected(*key), rel=rel)
+    for r in body["results"]:
+        case = (r["method"], r["confidence"], r["horizon_days"])
+        rel = 0.03 if case[0] == "monte_carlo" else 1e-6
+        assert r["cvar"] == pytest.approx(expected("total", *case), rel=rel)
+        assert r["cvar_pct"] == pytest.approx(r["cvar"] / 30000)
+        # ao contrario do VaR, o CVaR nunca aumenta quando se juntam posicoes
+        alone = sum(i["cvar"] for key, i in _items(body).items() if key[1:] == case)
+        assert r["amount"] <= r["cvar"] <= alone

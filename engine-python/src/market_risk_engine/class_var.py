@@ -10,6 +10,7 @@ import pandas as pd
 from market_risk_engine.credit_var import MarkedHolding, spread_var
 from market_risk_engine.portfolio import AssetType, Portfolio
 from market_risk_engine.portfolio_var import Method, exposure_key, market_var, net_exposures
+from market_risk_engine.var import normal_cvar_ratio
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,8 @@ class ClassVarItem:
     """Sobre a exposicao bruta da classe, e nao da carteira."""
     market_amount: float
     spread_amount: float
+    cvar: float
+    """Perda media nos casos alem do VaR, com o spread de credito."""
 
 
 @dataclass(frozen=True)
@@ -68,17 +71,24 @@ def class_var(
             for confidence in confidences:
                 for horizon, returns in by_horizon.items():
                     # compras e vendas iguais se anulam: nao ha o que perder
-                    market = (
-                        market_var(method, part, returns, confidence, horizon).amount
-                        if gross
-                        else 0.0
-                    )
+                    market = tail = 0.0
+                    if gross:
+                        var = market_var(method, part, returns, confidence, horizon)
+                        market, tail = var.amount, var.cvar
                     spread = spread_var(papers, confidence, horizon)
                     total = market + spread
                     pct = total / gross if gross else 0.0
                     items.append(
                         ClassVarItem(
-                            asset_class, method, confidence, horizon, total, pct, market, spread
+                            asset_class=asset_class,
+                            method=method,
+                            confidence=confidence,
+                            horizon_days=horizon,
+                            amount=total,
+                            pct=pct,
+                            market_amount=market,
+                            spread_amount=spread,
+                            cvar=tail + spread * normal_cvar_ratio(confidence),
                         )
                     )
     return items

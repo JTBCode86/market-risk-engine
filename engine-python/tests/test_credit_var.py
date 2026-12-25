@@ -195,3 +195,13 @@ def test_contributions_include_the_spread_of_each_paper(curves):
         assert sum(i["component"] for i in items) == pytest.approx(result["amount"])
         for item in items:
             assert item["component"] == pytest.approx(item["marginal"] * item["exposure"])
+
+
+def test_cvar_adds_the_normal_tail_of_the_spread(curves):
+    for result in _post(CRI).json()["results"]:
+        if result["method"] != "parametric":
+            continue
+        # 95%: 2,0627 / 1,6449; 99%: 2,6652 / 2,3263 desvios-padrao
+        ratio = {0.95: 2.0627 / 1.6449, 0.99: 2.6652 / 2.3263}[result["confidence"]]
+        assert result["spread_amount"] > 0
+        assert result["cvar"] == pytest.approx(result["amount"] * ratio, rel=1e-4)

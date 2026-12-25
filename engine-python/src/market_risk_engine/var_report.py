@@ -56,6 +56,7 @@ from market_risk_engine.returns import clean_prices, compute_returns
 from market_risk_engine.risk_contribution import ContributionItem, contributions
 from market_risk_engine.shocks import historical_scenarios, standard_scenarios
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
+from market_risk_engine.var import normal_cvar_ratio
 
 CONFIDENCES = (0.95, 0.99)
 HORIZONS = (1, 10)
@@ -83,6 +84,9 @@ class VarItem:
 
     No historico e no Monte Carlo pode ser negativa: o VaR por quantil nem sempre diversifica.
     """
+    cvar: float
+    """CVaR (Expected Shortfall): perda media nos casos alem do VaR, com o spread de credito."""
+    cvar_pct: float
 
 
 @dataclass(frozen=True)
@@ -231,11 +235,12 @@ def compute_var_report(
     for method, by_horizon in by_method.items():
         for confidence in CONFIDENCES:
             for horizon in HORIZONS:
-                market = market_var(
-                    method, portfolio, by_horizon[horizon], confidence, horizon
-                ).amount
+                var = market_var(method, portfolio, by_horizon[horizon], confidence, horizon)
+                market = var.amount
                 spread = spread_var(marked, confidence, horizon)
                 total = market + spread
+                # o spread e normal; somar os CVaR, como os VaR, e conservador
+                cvar = var.cvar + spread * normal_cvar_ratio(confidence)
                 alone = sum(
                     c.amount
                     for c in by_class
@@ -251,6 +256,8 @@ def compute_var_report(
                         market_amount=market,
                         spread_amount=spread,
                         diversification=alone - total,
+                        cvar=cvar,
+                        cvar_pct=cvar / gross,
                     )
                 )
     return VarReport(

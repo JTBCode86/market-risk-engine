@@ -1,9 +1,10 @@
-"""Value at Risk (VaR) historico e parametrico de uma posicao linear.
+"""Value at Risk (VaR) e CVaR, historicos e parametricos, de uma posicao linear.
 
 Convencoes:
 - `returns` sao retornos diarios simples: o resultado do dia e `value * retorno`;
 - `value` e a exposicao em R$, negativa em posicao vendida;
 - o VaR e uma perda, informada como numero positivo (zero se o quantil for um ganho);
+- o CVaR (Expected Shortfall) e a perda media nos piores casos, que somam 1 - confianca;
 - horizontes maiores que 1 dia usam a regra da raiz do tempo.
 """
 
@@ -25,6 +26,8 @@ class VarResult:
     """Perda como fracao do valor absoluto da posicao (0.02 = 2%)."""
     confidence: float
     horizon_days: int
+    cvar: float
+    """Perda media em R$ nos casos alem do VaR; nunca menor que ele."""
 
 
 def historical_var(
@@ -38,8 +41,9 @@ def historical_var(
     # o arredondamento evita que erro de ponto flutuante peca uma observacao a mais
     min_obs = math.ceil(round(1 / (1 - _check_confidence(confidence)), 6))
     rets = _check_inputs(returns, value, horizon_days, min_obs)
-    loss = float(np.quantile(-value * rets, confidence))
-    return _result(loss, value, confidence, horizon_days)
+    losses = -value * rets
+    loss = float(np.quantile(losses, confidence))
+    return _result(loss, _tail_mean(losses, confidence), value, confidence, horizon_days)
 
 
 def parametric_var(
@@ -49,12 +53,37 @@ def parametric_var(
     _check_confidence(confidence)
     rets = _check_inputs(returns, value, horizon_days, min_obs=2)
     loss = float(norm.ppf(confidence) * rets.std(ddof=1) * abs(value))
-    return _result(loss, value, confidence, horizon_days)
+    tail = loss * normal_cvar_ratio(confidence)
+    return _result(loss, tail, value, confidence, horizon_days)
 
 
-def _result(daily_loss: float, value: float, confidence: float, horizon_days: int) -> VarResult:
-    amount = max(daily_loss, 0.0) * math.sqrt(horizon_days)
-    return VarResult(amount, amount / abs(value), confidence, horizon_days)
+def normal_cvar_ratio(confidence: float) -> float:
+    """CVaR dividido pelo VaR quando as perdas sao normais de media zero (1,25 para 95%)."""
+    z = norm.ppf(confidence)
+    return float(norm.pdf(z) / (1 - confidence) / z)
+
+
+def _tail_mean(losses: np.ndarray, confidence: float) -> float:
+    """Media da fracao 1 - confianca de maiores perdas; a ultima entra so em parte.
+
+    Em 250 dias, a cauda de 99% tem 2,5 dias: as duas piores perdas e metade da terceira.
+    """
+    size = round(len(losses) * (1 - confidence), 9)
+    whole = math.floor(size)
+    worst = np.sort(losses)[::-1][: whole + 1]
+    weights = np.ones(len(worst))
+    weights[whole:] = size - whole
+    return float(weights @ worst / size)
+
+
+def _result(
+    daily_loss: float, daily_tail: float, value: float, confidence: float, horizon_days: int
+) -> VarResult:
+    root = math.sqrt(horizon_days)
+    amount = max(daily_loss, 0.0) * root
+    # o VaR interpola entre dois dias e poderia passar da media por uma fracao minima
+    cvar = max(daily_tail * root, amount)
+    return VarResult(amount, amount / abs(value), confidence, horizon_days, cvar)
 
 
 def _check_confidence(confidence: float) -> float:

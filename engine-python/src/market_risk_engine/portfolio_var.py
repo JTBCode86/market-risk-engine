@@ -19,7 +19,7 @@ from market_risk_engine.portfolio import (
     Portfolio,
     Position,
 )
-from market_risk_engine.var import VarResult, historical_var
+from market_risk_engine.var import VarResult, historical_var, normal_cvar_ratio
 
 Method = Literal["historical", "parametric", "monte_carlo"]
 _CREDIT_TERMS = ("nominal", "coupon_months", "amortization", "rating", "spread")
@@ -80,7 +80,8 @@ def portfolio_parametric_var(
     # hedge perfeito pode dar variancia levemente negativa por arredondamento
     variance = max(float(e @ covariance_matrix(rets).to_numpy() @ e), 0.0)
     amount = float(norm.ppf(confidence)) * math.sqrt(variance * horizon_days)
-    return VarResult(amount, amount / float(np.abs(e).sum()), confidence, horizon_days)
+    cvar = amount * normal_cvar_ratio(confidence)
+    return VarResult(amount, amount / float(np.abs(e).sum()), confidence, horizon_days, cvar)
 
 
 def portfolio_historical_var(

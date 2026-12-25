@@ -110,6 +110,15 @@ O método `monte_carlo` do `POST /portfolio/var` simula 50 mil variações diár
 
 Limite: **os retornos simulados seguem a distribuição normal**, que subestima quedas extremas. O histórico não tem esse limite, mas só conhece os dias do último ano.
 
+## CVaR (Expected Shortfall)
+
+O VaR diz qual perda só é superada em 5% ou 1% dos casos, mas não diz de quanto é a perda quando isso acontece. O CVaR responde: é a **perda média nesses piores casos**. Ele aparece em `cvar` e `cvar_pct` em cada item de `results`, e em `cvar` em cada item de `by_class`.
+
+- **Histórico:** média dos piores dias do último ano. A 99% são só 2 ou 3 dias, então o número muda bastante quando um deles sai do período.
+- **Paramétrico e Monte Carlo:** supõem retornos normais e tendem a subestimar perdas extremas.
+
+O CVaR do spread de crédito é somado ao de mercado, como no VaR.
+
 ## VaR por classe
 
 O `POST /portfolio/var` também mostra de onde vem o risco, separado por ações, FIIs, opções, renda fixa, debêntures, CRI e CRA:
