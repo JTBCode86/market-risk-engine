@@ -13,10 +13,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import partial
-from typing import Literal
 
 import pandas as pd
 
+from market_risk_engine.class_var import (
+    ClassExposure,
+    ClassVarItem,
+    class_exposures,
+    class_var,
+)
 from market_risk_engine.credit_marking import CreditMarker
 from market_risk_engine.credit_spread import SpreadAssumptions
 from market_risk_engine.credit_var import (
@@ -40,10 +45,11 @@ from market_risk_engine.monte_carlo import simulate_changes
 from market_risk_engine.option_var import full_change, option_returns
 from market_risk_engine.portfolio import CREDIT_TYPES, AssetType, Portfolio, Position
 from market_risk_engine.portfolio_var import (
+    Method,
     exposure_key,
     exposures,
+    market_var,
     portfolio_historical_var,
-    portfolio_parametric_var,
 )
 from market_risk_engine.rate_risk import BASIS_POINT, curve_dv01
 from market_risk_engine.returns import clean_prices, compute_returns
@@ -61,7 +67,7 @@ VOL_SHOCK = 0.25
 
 @dataclass(frozen=True)
 class VarItem:
-    method: Literal["historical", "parametric", "monte_carlo"]
+    method: Method
     confidence: float
     horizon_days: int
     amount: float
@@ -71,6 +77,11 @@ class VarItem:
     """Acoes, FIIs, opcoes e juros, inclusive os juros do credito privado."""
     spread_amount: float
     """Spread de credito, sempre parametrico e com as premissas; nao inclui calote."""
+    diversification: float
+    """Soma dos VaR das classes menos o total: o quanto o risco cai porque elas nao perdem juntas.
+
+    No historico e no Monte Carlo pode ser negativa: o VaR por quantil nem sempre diversifica.
+    """
 
 
 @dataclass(frozen=True)
@@ -122,6 +133,9 @@ class VarReport:
     end: date
     observations: int
     results: list[VarItem]
+    classes: list[ClassExposure]
+    by_class: list[ClassVarItem]
+    """VaR de cada classe isolada; uma acao e a opcao que a protege ficam em classes separadas."""
     fixed_income: list[FixedIncomeItem]
     credit: list[CreditItem]
     scenarios: list[ScenarioItem]
@@ -206,20 +220,36 @@ def compute_var_report(
     # na aproximacao linear, as variacoes das opcoes sao as mesmas em qualquer prazo
     by_delta = returns.join(option_returns(options, returns, option_rates, None))
     simulated, simulated_rates = _simulate(returns, option_rates, options)
-    by_method = {
+    by_method: dict[Method, dict[int, pd.DataFrame]] = {
         "historical": _revalued(options, returns, option_rates),
         "parametric": dict.fromkeys(HORIZONS, by_delta),
         "monte_carlo": _revalued(options, simulated, simulated_rates),
     }
+    by_class = class_var(portfolio, by_method, marked, CONFIDENCES)
     for method, by_horizon in by_method.items():
-        compute = portfolio_parametric_var if method == "parametric" else portfolio_historical_var
         for confidence in CONFIDENCES:
             for horizon in HORIZONS:
-                var = compute(portfolio, by_horizon[horizon], confidence, horizon)
+                market = market_var(
+                    method, portfolio, by_horizon[horizon], confidence, horizon
+                ).amount
                 spread = spread_var(marked, confidence, horizon)
-                total = var.amount + spread
+                total = market + spread
+                alone = sum(
+                    c.amount
+                    for c in by_class
+                    if (c.method, c.confidence, c.horizon_days) == (method, confidence, horizon)
+                )
                 results.append(
-                    VarItem(method, confidence, horizon, total, total / gross, var.amount, spread)
+                    VarItem(
+                        method=method,
+                        confidence=confidence,
+                        horizon_days=horizon,
+                        amount=total,
+                        pct=total / gross,
+                        market_amount=market,
+                        spread_amount=spread,
+                        diversification=alone - total,
+                    )
                 )
     return VarReport(
         market_value=portfolio.market_value,
@@ -228,6 +258,8 @@ def compute_var_report(
         end=returns.index[-1].date(),
         observations=len(returns),
         results=results,
+        classes=class_exposures(portfolio),
+        by_class=by_class,
         fixed_income=fixed_income,
         credit=[m.item for m in marked],
         scenarios=scenarios,

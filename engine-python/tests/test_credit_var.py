@@ -164,3 +164,17 @@ def test_cvm_failure_returns_502(curves):
     resp = _post(FLOATING)
     assert resp.status_code == 502 and "CVM fora" in resp.json()["detail"]
     assert _post(CRI).status_code == 200
+
+
+def test_spread_goes_to_the_class_of_each_paper(curves):
+    body = _post(CRI + FLOATING).json()
+    classes = {c["asset_class"] for c in body["classes"]}
+    for result in body["results"]:
+        case = (result["method"], result["confidence"], result["horizon_days"])
+        items = [
+            i for i in body["by_class"] if (i["method"], i["confidence"], i["horizon_days"]) == case
+        ]
+        assert {i["asset_class"] for i in items} == classes
+        # os spreads se somam sem diversificacao, entre papeis e entre classes
+        assert sum(i["spread_amount"] for i in items) == pytest.approx(result["spread_amount"])
+        assert all(i["amount"] == i["market_amount"] + i["spread_amount"] for i in items)
