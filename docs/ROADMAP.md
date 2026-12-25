@@ -25,8 +25,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 ## Fase 1 - Ações e FIIs
 **Objetivo:** primeiro VaR de ponta a ponta com ativos lineares.
 **Entregáveis:** coleta de preços (yfinance/brapi), retornos, VaR histórico e paramétrico (95%/99%, 1 e 10 dias), covariância, VaR da carteira, endpoint de cálculo.
-- [ ] #11 Coleta de preços históricos
-- [ ] #12 Retornos e dados faltantes
+- [x] #11 Coleta de preços históricos (engine-python/src/market_risk_engine/market_data.py: YahooPriceProvider testado ao vivo, CsvPriceProvider, CachedPriceProvider)
+- [x] #12 Retornos e dados faltantes (returns.py: clean_prices, compute_returns log/simple)
 - [ ] #13 VaR histórico
 - [ ] #14 VaR paramétrico
 - [ ] #15 Covariância e VaR da carteira
@@ -99,6 +99,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
 - Repositório privado `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
+
 
 
 
