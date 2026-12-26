@@ -51,6 +51,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
+- **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
 - **Relatórios:** gera o relatório da carteira em PDF ou Excel, guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
 

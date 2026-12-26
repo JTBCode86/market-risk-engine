@@ -82,8 +82,21 @@ def check_editing(app: AppTest) -> None:
     assert abs(before["market_value"] - removed - after["market_value"]) < 0.01
     # as outras posicoes nao mudam ao passar pela tabela
     assert after["items"][1:] == before["items"][1:]
+    check_comparison(app)
+    app.switch_page("views/carteira.py").run()
     click(app, "Desfazer edição", "carteira")
     assert app.session_state["portfolio_file"]["summary"] == before
+
+
+def check_comparison(app: AppTest) -> None:
+    """Compara com a carteira de antes da edicao, sem gravar no historico dos limites."""
+    recorded = api("GET", "limits/portfolios")
+    app.switch_page("views/comparar.py").run()
+    click(app, "Comparar", "comparar")
+    assert app.main.metric[0].value == number(20000)
+    assert app.main.metric[0].delta == "-R$ 20.000,00 (-50,0%)"
+    assert app.main.dataframe[2].value["Mudança"].tolist() == ["Alterada"]
+    assert api("GET", "limits/portfolios") == recorded
 
 
 def check_reports(state: dict) -> None:

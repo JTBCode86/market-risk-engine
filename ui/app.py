@@ -1,7 +1,7 @@
 """Entrada da interface: painel lateral, comum a todas as telas, menu e atalhos entre elas.
 
-O que fica na sessao esta em `calculation.py`, `saved.py` e `editor.py`. As telas de stress e backtesting guardam tambem
-`stress` e `backtest`.
+O que fica na sessao esta em `calculation.py`, `saved.py` e `editor.py`. As telas de stress, backtesting e comparacao guardam
+tambem `stress`, `backtest` e `comparison`.
 """
 
 import streamlit as st
@@ -49,7 +49,9 @@ def sidebar() -> None:
     opened = st.session_state.get("opened")
     try:
         payload = dict(opened["payload"]) if opened else {"csv": read_text(portfolio_file)}
+        original = None
         if "edited" in st.session_state:
+            original = payload["csv"]
             payload["csv"] = st.session_state["edited"]
         if prices_file is not None:
             payload["prices_csv"] = read_text(prices_file)
@@ -71,6 +73,8 @@ def sidebar() -> None:
             return
         current = st.session_state["portfolio_file"] = {"payload": payload, "summary": summary}
     current["name"] = name
+    # como estava antes da edicao, para a tela Comparar; vazio sem edicao ou se foi montada do zero
+    current["original"] = original
     if opened:
         label = "Tirar carteira de exemplo" if opened_id() is None else "Fechar carteira"
         st.button(label, on_click=close, width="stretch")
@@ -81,7 +85,7 @@ def sidebar() -> None:
 
 def forget() -> None:
     """Um resultado nunca fica na tela ao lado de uma carteira que nao e a dele."""
-    for key in ("portfolio_file", "report", "stress", "backtest"):
+    for key in ("portfolio_file", "report", "stress", "backtest", "comparison"):
         st.session_state.pop(key, None)
 
 
@@ -116,6 +120,7 @@ menu = {
         st.Page("views/retornos.py", title="Retornos", icon=":material/bar_chart:"),
         st.Page("views/stress.py", title="Stress", icon=":material/bolt:"),
         st.Page("views/backtesting.py", title="Backtesting", icon=":material/fact_check:"),
+        st.Page("views/comparar.py", title="Comparar", icon=":material/compare_arrows:"),
     ],
     "Controle": [
         st.Page("views/limites.py", title="Limites", icon=":material/speed:"),

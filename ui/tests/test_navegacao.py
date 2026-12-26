@@ -5,8 +5,8 @@ from charts import HELPS_COLOR, HURTS_COLOR, value_bars
 from stress_report import EFFECTS, scenario_table
 
 EXAMPLE = (UI / "carteira_demo.csv").read_text(encoding="utf-8")
-PAGES = ["sobre", "mercado", "carteira", "var", "retornos", "stress", "backtesting", "limites"]
-PAGES += ["relatorios"]
+PAGES = ["sobre", "mercado", "carteira", "var", "retornos", "stress", "backtesting", "comparar"]
+PAGES += ["limites", "relatorios"]
 PORTFOLIO = {"payload": {"csv": "x"}, "name": "Minha", "summary": {}}
 
 
@@ -83,8 +83,9 @@ def test_every_page_links_to_its_neighbours(api):
         ["Anterior: Carteira", "Próxima: Retornos"],
         ["Anterior: VaR", "Próxima: Stress"],
         ["Anterior: Retornos", "Próxima: Backtesting"],
-        ["Anterior: Stress", "Próxima: Limites"],
-        ["Anterior: Backtesting", "Próxima: Relatórios"],
+        ["Anterior: Stress", "Próxima: Comparar"],
+        ["Anterior: Backtesting", "Próxima: Limites"],
+        ["Anterior: Comparar", "Próxima: Relatórios"],
         ["Anterior: Limites"],
     ]
 
