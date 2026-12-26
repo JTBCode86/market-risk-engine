@@ -65,9 +65,9 @@ Envie a carteira em CSV, dê um nome a ela, envie os preços das ações e FIIs 
 
 ### Analisar o risco
 
-VaR, stress, backtesting e consumo dos limites da mesma carteira.
+VaR, custo de liquidez, stress, backtesting e consumo dos limites da mesma carteira.
 
-![Telas de VaR, Stress, Backtesting e Limites](docs/img/analisar-risco.gif)
+![Telas de VaR, com o custo de liquidez, Stress, Backtesting e Limites](docs/img/analisar-risco.gif)
 
 ### Gerar o relatório
 
