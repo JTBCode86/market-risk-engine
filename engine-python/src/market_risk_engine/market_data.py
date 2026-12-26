@@ -23,6 +23,7 @@ import pandas as pd
 
 from market_risk_engine.business_days import business_days
 from market_risk_engine.cache import update
+from market_risk_engine.csv_table import CSV_FORMAT, AmbiguousNumberError, read_table
 
 EODHD_URL = "https://eodhd.com/api/eod/{symbol}?{query}"
 _DEMO = re.compile(r"DEMO\d{0,2}")
@@ -103,17 +104,20 @@ class DemoPriceProvider:
 
 
 class CsvPriceProvider:
-    """Precos de um CSV do usuario: coluna `date` (AAAA-MM-DD) e uma coluna por ticker."""
+    """Precos de um CSV do usuario: coluna `date` e uma coluna por ticker."""
 
     def __init__(self, source: str | Path | StringIO):
         try:
-            table = pd.read_csv(source)
+            table = read_table(source, "date", lambda name: name != "date")
+            table = table.dropna(how="all")
             table["date"] = pd.to_datetime(table["date"], format="%Y-%m-%d")
             self._df = table.set_index("date").sort_index().astype(float)
+        except AmbiguousNumberError as exc:
+            raise ValueError(f"CSV de precos invalido: {exc}") from exc
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(
-                "CSV de precos invalido: use a coluna date (AAAA-MM-DD), uma coluna por ticker, "
-                "virgula entre colunas e ponto nos decimais"
+                "CSV de precos invalido: use a coluna date e uma coluna por ticker. "
+                f"{CSV_FORMAT}. Datas em AAAA-MM-DD ou, no formato do Excel, DD/MM/AAAA"
             ) from exc
         if self._df.index.hasnans or self._df.index.has_duplicates:
             raise ValueError("CSV de precos invalido: ha datas vazias ou repetidas")

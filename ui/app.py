@@ -14,8 +14,13 @@ from formatting import brl
 def read_text(uploaded) -> str | None:
     if uploaded is None:
         return None
-    # utf-8-sig: o Excel grava uma marca invisivel no inicio do arquivo
-    return uploaded.getvalue().decode("utf-8-sig")
+    content = uploaded.getvalue()
+    try:
+        # utf-8-sig: o Excel grava uma marca invisivel no inicio do arquivo
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # o "CSV (separado por virgulas)" do Excel em portugues
+        return content.decode("cp1252")
 
 
 def sidebar() -> None:
@@ -25,7 +30,7 @@ def sidebar() -> None:
     prices_file = st.file_uploader(
         "Preços de ações e FIIs (CSV, opcional)",
         type="csv",
-        help="Coluna date (AAAA-MM-DD) e uma por ticker, com ao menos 101 dias do último ano. "
+        help="Coluna date e uma por ticker, com ao menos 101 dias do último ano. "
         "Os tickers DEMO não precisam.",
     )
     name = st.text_input(
@@ -42,7 +47,7 @@ def sidebar() -> None:
             payload["prices_csv"] = read_text(prices_file)
     except UnicodeDecodeError:
         forget()
-        st.error("O arquivo não está em UTF-8. No Excel, salve como “CSV UTF-8”.")
+        st.error("Não foi possível ler o arquivo. No Excel, salve como “CSV UTF-8”.")
         return
     if payload["csv"] is None:
         forget()

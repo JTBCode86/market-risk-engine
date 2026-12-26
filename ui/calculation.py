@@ -13,6 +13,12 @@ from client import ApiError, api
 EXAMPLE = Path(__file__).with_name("carteira_demo.csv")
 
 
+def excel_example() -> bytes:
+    """O exemplo como o Excel em portugues abre: ponto e virgula, e virgula nos decimais."""
+    text = EXAMPLE.read_text("utf-8").replace(",", ";").replace(".", ",")
+    return text.encode("utf-8-sig")
+
+
 def use_example() -> None:
     """Troca a carteira pela de exemplo; um campo novo descarta o arquivo que estava no antigo."""
     st.session_state["example"] = True

@@ -9,6 +9,8 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field, model_validator
 from pydantic_core import ErrorDetails
 
+from market_risk_engine.csv_table import CSV_FORMAT, AmbiguousNumberError, read_table
+
 
 class AssetType(str, Enum):
     ACAO = "ACAO"
@@ -94,7 +96,9 @@ class Position(BaseModel):
 
 
 REQUIRED_COLUMNS = ("asset_type", "ticker", "quantity", "price")
-CSV_FORMAT = "Use virgula entre as colunas e ponto nos decimais"
+NUMBER_COLUMNS = {
+    "quantity", "price", "rate", "strike", "underlying_price", "nominal", "coupon_months", "spread",
+}  # fmt: skip
 
 
 def _message(error: ErrorDetails) -> str:
@@ -108,7 +112,7 @@ def _message(error: ErrorDetails) -> str:
         case "less_than_equal":
             return f"deve ser no maximo {context['le']:g}"
         case "float_type" | "float_parsing" | "finite_number":
-            return "deve ser um numero, com ponto nos decimais"
+            return "deve ser um numero"
         case "int_type" | "int_parsing" | "int_from_float":
             return "deve ser um numero inteiro"
         case "string_type" | "string_too_short":
@@ -143,6 +147,8 @@ class Portfolio(BaseModel):
         positions: list[Position] = []
         errors: list[str] = []
         for i, row in enumerate(df.to_dict(orient="records"), start=2):
+            if all(value is None for value in row.values()):
+                continue  # o Excel deixa linhas vazias no fim
             try:
                 positions.append(Position(**row))
             except ValidationError as exc:
@@ -158,7 +164,9 @@ class Portfolio(BaseModel):
     @classmethod
     def from_csv(cls, source: str | Path | StringIO) -> Portfolio:
         try:
-            table = pd.read_csv(source)
+            table = read_table(source, "maturity", NUMBER_COLUMNS.__contains__)
+        except AmbiguousNumberError as exc:
+            raise PortfolioValidationError(exc.cells) from exc
         except (pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
             raise PortfolioValidationError([f"CSV vazio ou mal formado. {CSV_FORMAT}"]) from exc
         return cls.from_dataframe(table)

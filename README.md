@@ -56,13 +56,22 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 
 As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
-O CSV usa vírgula entre as colunas e ponto nos decimais. **O Excel em português separa por ponto e vírgula**, e esse formato é recusado. Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
+O CSV da carteira e o de preços podem vir em dois formatos, reconhecidos sozinhos:
+
+| | Entre as colunas | Decimais | Datas |
+|---|---|---|---|
+| Excel em português | `;` | `1234,56` ou `1.234,56` | `DD/MM/AAAA` ou `AAAA-MM-DD` |
+| Comum | `,` | `1234.56` | `AAAA-MM-DD` |
+
+No formato do Excel, **`1.234` é recusado**, porque pode ser 1234 ou 1,234: escreva `1234` ou `1.234,00`. Células com `R$` ou `%` também não são aceitas; use números simples (9,5% ao ano é `0,095`). A tela **Carteira** tem um exemplo pronto em cada formato. O CSV de cenários de stress, que só a API recebe, aceita apenas o formato comum.
+
+Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
 
 ## Preços de ações e FIIs
 
 Cada ticker usa a primeira fonte disponível, todas gratuitas:
 
-1. **Seu arquivo CSV**, enviado no campo `prices_csv` junto com a carteira: coluna `date` (AAAA-MM-DD) e uma coluna por ticker, com pelo menos 101 dias do último ano.
+1. **Seu arquivo CSV**, enviado no campo `prices_csv` junto com a carteira: coluna `date` e uma coluna por ticker, com pelo menos 101 dias do último ano.
 2. **Preços fictícios**, para os tickers `DEMO3`, `DEMO4`, `DEMO11` e outros com `DEMO` e até dois números. Servem para aulas e demonstrações.
 3. **[EODHD](https://eodhd.com/pricing)**, com a sua própria chave: copie `.env.example` para `.env`, preencha `EODHD_API_KEY` e recrie os containers. O plano gratuito dá 20 consultas por dia, e cada ticker gasta uma por dia (duas, se o VaR for calculado antes do backtest, que pede um período maior).
 

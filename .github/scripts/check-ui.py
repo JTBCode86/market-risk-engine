@@ -7,6 +7,7 @@ internet, e uma fonte fora do ar nao reprova.
 
 import os
 
+from calculation import EXAMPLE, excel_example
 from client import ApiError, api, download
 from formatting import number
 from streamlit.testing.v1 import AppTest
@@ -45,6 +46,14 @@ def check_market() -> None:
     assert len(view("mercado", {}).metric) == 5 - len(market["missing"])
 
 
+def check_excel_file() -> None:
+    """O exemplo no formato do Excel em portugues da a mesma carteira que o comum."""
+    texts = (EXAMPLE.read_text("utf-8"), excel_example().decode("utf-8-sig"))
+    common, excel = (api("POST", "portfolio/validate", json={"csv": text}) for text in texts)
+    assert common == excel and common["positions"] == 9
+    print("ok: carteira no formato do Excel")
+
+
 def check_reports(state: dict) -> None:
     """Gera, baixa e apaga pela tela; o arquivo passa pelo S3 do LocalStack."""
     app = view("relatorios", state)
@@ -64,6 +73,7 @@ def check_reports(state: dict) -> None:
 def main() -> None:
     assert os.path.exists(".streamlit/config.toml"), "a imagem esta sem o tema"
     check_market()
+    check_excel_file()
     limits = click_limit("Criar", amount=1.0)
     assert "Limite criado" in limits.success[0].value
 
