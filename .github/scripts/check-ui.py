@@ -54,6 +54,22 @@ def check_excel_file() -> None:
     print("ok: carteira no formato do Excel")
 
 
+def check_saved(app: AppTest) -> None:
+    """Salva a carteira da tela, abre em outra sessao e apaga."""
+    app = click(app, "Salvar carteira", "carteira")
+    csv = app.session_state["portfolio_file"]["payload"]["csv"]
+
+    other = AppTest.from_file("app.py", default_timeout=90).run()
+    (saved,) = api("GET", "portfolios")
+    other.sidebar.selectbox[0].set_value(saved["id"]).run()
+    assert other.session_state["portfolio_file"]["payload"] == {"csv": csv}
+    assert other.sidebar.text_input[0].value == NAME
+    other.switch_page("views/carteira.py").run()
+    check(other, "carteira salva")
+    click(other, "Sim, apagar", "carteira salva")
+    assert api("GET", "portfolios") == []
+
+
 def check_reports(state: dict) -> None:
     """Gera, baixa e apaga pela tela; o arquivo passa pelo S3 do LocalStack."""
     app = view("relatorios", state)
@@ -86,6 +102,8 @@ def main() -> None:
     click(app, "Calcular VaR e conferir limites", "carteira")
     keys = ("portfolio_file", "report", "history_of")
     state = {key: app.session_state[key] for key in keys}
+
+    check_saved(app)
 
     var = view("var", state)
     chosen = ("historical", 0.99, 1)

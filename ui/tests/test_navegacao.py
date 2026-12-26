@@ -35,7 +35,7 @@ def test_the_example_can_be_removed_or_replaced(api):
     button(app, label="Usar carteira de exemplo").click().run()
     app.sidebar.file_uploader[0].upload("c.csv", b"minha", "text/csv").run()
     assert app.session_state["portfolio_file"]["payload"] == {"csv": "minha"}
-    assert "example" not in app.session_state
+    assert "opened" not in app.session_state
 
 
 def test_the_example_replaces_an_invalid_file(api):

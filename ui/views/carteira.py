@@ -4,6 +4,7 @@ from calculation import EXAMPLE, excel_example, header, needs_portfolio
 from charts import value_bars
 from formatting import number
 from portfolio import class_table, positions_table
+from saved import show_message, show_storage
 
 
 def file_format() -> None:
@@ -59,8 +60,10 @@ def show(summary: dict) -> None:
 
 
 header("Carteira", "O que você tem e quanto vale cada parte.")
+show_message()
 portfolio = needs_portfolio()
 if portfolio:
+    show_storage(portfolio)
     show(portfolio["summary"])
 else:
     file_format()

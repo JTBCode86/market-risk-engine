@@ -99,6 +99,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Página Mercado: principais indicadores (Selic, IPCA, dólar e euro) e links para as fontes de mercado
 - [x] Relatórios no S3 simulado: gerar, listar, baixar e apagar em `/api/reports` e na tela Relatórios; primeiro uso real do LocalStack
 - [x] CSV do Excel em português na carteira e nos preços (csv_table.py): ponto e vírgula, vírgula nos decimais e datas DD/MM/AAAA
+- [x] Carteiras salvas com nome no PostgreSQL (`/api/portfolios`), abertas pelo painel lateral
 
 ---
 

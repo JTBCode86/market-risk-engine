@@ -27,7 +27,7 @@ class FakeApi:
 
     def __init__(self):
         summary = {"positions": 1, "market_value": 1234.5, "items": [position()]}
-        self.answers = {"limits": [], "limits/portfolios": [], "portfolio/validate": summary}
+        self.answers = {"limits": [], "portfolios": [], "limits/portfolios": [], "portfolio/validate": summary}
         self.calls = []
 
     def __call__(self, method, url, timeout, **kwargs):

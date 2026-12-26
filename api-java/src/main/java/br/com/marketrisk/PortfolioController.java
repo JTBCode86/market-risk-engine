@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PortfolioController {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioController.class);
-    private static final int MAX_NAME = 60;
+    static final int MAX_NAME = 60;
 
     private final EngineClient engine;
     private final LimitMonitor limits;
