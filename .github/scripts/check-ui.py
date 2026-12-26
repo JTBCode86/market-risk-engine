@@ -70,6 +70,22 @@ def check_saved(app: AppTest) -> None:
     assert api("GET", "portfolios") == []
 
 
+def check_editing(app: AppTest) -> None:
+    """Edita uma posicao, confere o novo valor e desfaz."""
+    before = app.session_state["portfolio_file"]["summary"]
+    click(app, "Editar posições", "carteira")
+    changes = {"edited_rows": {0: {"quantity": 0}}, "added_rows": [], "deleted_rows": []}
+    app.session_state["editor"] = changes
+    click(app, "Aplicar", "carteira editada")
+    after = app.session_state["portfolio_file"]["summary"]
+    removed = before["items"][0]["market_value"]
+    assert abs(before["market_value"] - removed - after["market_value"]) < 0.01
+    # as outras posicoes nao mudam ao passar pela tabela
+    assert after["items"][1:] == before["items"][1:]
+    click(app, "Desfazer edição", "carteira")
+    assert app.session_state["portfolio_file"]["summary"] == before
+
+
 def check_reports(state: dict) -> None:
     """Gera, baixa e apaga pela tela; o arquivo passa pelo S3 do LocalStack."""
     app = view("relatorios", state)
@@ -103,6 +119,7 @@ def main() -> None:
     keys = ("portfolio_file", "report", "history_of")
     state = {key: app.session_state[key] for key in keys}
 
+    check_editing(app)
     check_saved(app)
 
     var = view("var", state)

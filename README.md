@@ -46,7 +46,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 
 - **Sobre:** o que o sistema faz, o problema que resolve e cada cálculo com um exemplo simples. É a tela inicial.
 - **Mercado:** Selic, IPCA, dólar e euro no último ano, e links para acompanhar bolsa, juros, economia e notícias (veja [Indicadores de mercado](#indicadores-de-mercado)).
-- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha. Com um nome, a carteira pode ser salva e aberta de novo pelo painel lateral (veja [Carteiras salvas](#carteiras-salvas)).
+- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha. Com um nome, a carteira pode ser salva e aberta de novo pelo painel lateral (veja [Carteiras salvas](#carteiras-salvas)). As posições também podem ser montadas do zero ou editadas na própria tela, com as taxas em %, para ver o efeito no risco; a carteira salva só muda em **Salvar alterações**. **Baixar CSV** entrega o resultado no formato do Excel em português.
 - **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
