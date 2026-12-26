@@ -1,3 +1,5 @@
+<img src="ui/images/logo.svg" alt="" width="72">
+
 # Market Risk Engine
 
 [![CI](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml)

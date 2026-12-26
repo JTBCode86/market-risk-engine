@@ -4,12 +4,17 @@ O que fica na sessao esta em `calculation.py`, `saved.py` e `editor.py`. As tela
 tambem `stress`, `backtest` e `comparison`.
 """
 
+from pathlib import Path
+
 import streamlit as st
 
 from calculation import calculate, use_example
 from client import ApiError, api
 from formatting import brl
 from saved import choose_saved, close, drop_opened, opened_id
+
+IMAGES = Path(__file__).with_name("images")
+LOGO = IMAGES / "logo.svg"
 
 
 def read_text(uploaded) -> str | None:
@@ -108,7 +113,9 @@ def shortcuts(pages: list, current) -> None:
             )
 
 
-st.set_page_config(page_title="Market Risk Engine", page_icon=":material/monitoring:", layout="wide")
+st.set_page_config(page_title="Market Risk Engine", page_icon=LOGO, layout="wide")
+# com o painel lateral fechado, so o simbolo
+st.logo(IMAGES / "logo_name.svg", size="large", icon_image=LOGO)
 menu = {
     "Início": [
         st.Page("views/sobre.py", title="Sobre", icon=":material/info:"),
