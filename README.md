@@ -3,6 +3,7 @@
 [![CI](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml)
 [![Cobertura mínima: 95%](https://img.shields.io/badge/cobertura-%E2%89%A5%2095%25-brightgreen)](#testes)
+[![Versão](https://img.shields.io/github/v/release/JTBCode86/market-risk-engine?label=vers%C3%A3o)](https://github.com/JTBCode86/market-risk-engine/releases)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
@@ -173,7 +174,15 @@ Para parar, mantendo as carteiras e os limites salvos:
 docker compose -f docker-compose.release.yml --profile s3 down
 ```
 
-Com `-v` no fim, o último comando apaga também os dados salvos. Para fixar uma versão, defina `MRE_VERSION` com o hash completo do commit.
+Com `-v` no fim, o último comando apaga também os dados salvos.
+
+Os comandos usam a versão mais recente da `main`. Para ficar em uma [versão publicada](https://github.com/JTBCode86/market-risk-engine/releases), informe o número antes do passo 2, na mesma janela:
+
+```powershell
+$env:MRE_VERSION = "1.0.0"
+```
+
+O que cada uma traz está no [CHANGELOG](CHANGELOG.md).
 
 > **Não há login.** O sistema é para uso no próprio computador, e todas as portas só abrem nele (`127.0.0.1`). Não o exponha à rede ou à internet: quem tiver acesso pode ver as carteiras, mudar os limites e gastar a sua cota da EODHD.
 
@@ -467,6 +476,7 @@ Mesmo com esses cuidados, o código não passou por auditoria independente. Revi
 - [Referência](docs/REFERENCIA.md): telas, rotas da API, limites, relatórios e cache
 - [Roadmap](docs/ROADMAP.md): o que foi entregue em cada fase
 - [Validação da renda fixa](docs/VALIDACAO_FASE2.md)
+- [Mudanças de cada versão](CHANGELOG.md)
 - [Como contribuir](CONTRIBUTING.md)
 
 ## Licença

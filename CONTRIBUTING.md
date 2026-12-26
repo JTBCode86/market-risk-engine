@@ -17,6 +17,11 @@ A branch `main` é protegida. Nenhuma alteração vai direto para ela.
 - Sem force push e sem exclusão da branch.
 - Histórico linear e conversas resolvidas.
 
+## Publicar uma versão
+1. Em um PR, troque o número em `engine-python/src/market_risk_engine/__init__.py` e `api-java/pom.xml` e descreva a versão no `CHANGELOG.md`.
+2. Depois do merge, espere o CI da `main` publicar as imagens.
+3. Crie o release no GitHub com a tag `v` mais o número, como `v1.0.0`. O workflow `Release` dá esse número às imagens já testadas; se algo não bater, ele falha e diz o motivo.
+
 ## Ambiente local
 - `docker compose up -d --build` sobe todos os serviços.
 - `docker-compose.release.yml` roda as imagens publicadas pelo CI. O check `docker` constrói as imagens e confere se os três serviços funcionam juntos.
