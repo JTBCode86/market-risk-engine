@@ -6,9 +6,10 @@ O que fica na sessao esta em `calculation.py`. As telas de stress e backtesting 
 
 import streamlit as st
 
-from calculation import EXAMPLE, calculate, drop_example, use_example
+from calculation import calculate, use_example
 from client import ApiError, api
 from formatting import brl
+from saved import choose_saved, close, drop_opened, opened_id
 
 
 def read_text(uploaded) -> str | None:
@@ -24,25 +25,30 @@ def read_text(uploaded) -> str | None:
 
 
 def sidebar() -> None:
+    choose_saved()
     portfolio_file = st.file_uploader(
-        "Carteira (CSV)", type="csv", key=f"upload_{st.session_state.get('upload', 0)}"
+        "Carteira (CSV)",
+        type="csv",
+        key=f"upload_{st.session_state.get('upload', 0)}",
+        on_change=drop_opened,
     )
     prices_file = st.file_uploader(
         "Preços de ações e FIIs (CSV, opcional)",
         type="csv",
+        key=f"prices_{st.session_state.get('prices_upload', 0)}",
         help="Coluna date e uma por ticker, com ao menos 101 dias do último ano. "
         "Os tickers DEMO não precisam.",
     )
     name = st.text_input(
         "Nome da carteira",
         max_chars=60,
-        help="O consumo dos limites fica gravado com este nome. Sem nome, nada é gravado.",
+        key="name",
+        help="Serve para salvar a carteira e para gravar o consumo dos limites. Sem nome, nada é "
+        "gravado.",
     ).strip()
-    if portfolio_file is not None:
-        drop_example()
-    example = "example" in st.session_state
+    opened = st.session_state.get("opened")
     try:
-        payload = {"csv": EXAMPLE.read_text("utf-8") if example else read_text(portfolio_file)}
+        payload = dict(opened["payload"]) if opened else {"csv": read_text(portfolio_file)}
         if prices_file is not None:
             payload["prices_csv"] = read_text(prices_file)
     except UnicodeDecodeError:
@@ -63,8 +69,9 @@ def sidebar() -> None:
             return
         current = st.session_state["portfolio_file"] = {"payload": payload, "summary": summary}
     current["name"] = name
-    if example:
-        st.button("Tirar carteira de exemplo", on_click=drop_example, width="stretch")
+    if opened:
+        label = "Tirar carteira de exemplo" if opened_id() is None else "Fechar carteira"
+        st.button(label, on_click=close, width="stretch")
     st.success(f"{current['summary']['positions']} posições: {brl(current['summary']['market_value'])}")
     if st.button("Calcular VaR e conferir limites", type="primary", width="stretch") and calculate():
         st.success("VaR calculado. Veja **VaR**, **Retornos** e **Limites**.")

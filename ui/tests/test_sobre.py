@@ -17,7 +17,8 @@ def test_it_is_the_first_page_and_needs_nothing(api):
     app = run()
     assert app.title[0].value == "Market Risk Engine"
     assert "não são recomendação" in app.warning[0].value
-    assert not api.calls
+    # so a lista do painel lateral
+    assert [path for _, path, _ in api.calls] == ["portfolios"]
 
 
 def test_every_dollar_sign_is_escaped(api):

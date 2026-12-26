@@ -46,7 +46,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 
 - **Sobre:** o que o sistema faz, o problema que resolve e cada cálculo com um exemplo simples. É a tela inicial.
 - **Mercado:** Selic, IPCA, dólar e euro no último ano, e links para acompanhar bolsa, juros, economia e notícias (veja [Indicadores de mercado](#indicadores-de-mercado)).
-- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha.
+- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha. Com um nome, a carteira pode ser salva e aberta de novo pelo painel lateral (veja [Carteiras salvas](#carteiras-salvas)).
 - **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
@@ -226,6 +226,23 @@ Limites:
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
 - Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
 
+## Carteiras salvas
+
+A API Java guarda no PostgreSQL o CSV da carteira e, se houver, o de preços, como foram enviados. Só é salvo o que você manda salvar.
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/portfolios` | lista nomes e datas |
+| `GET /api/portfolios/{id}` | devolve os arquivos |
+| `POST /api/portfolios` | salva; corpo com `name`, `csv` e, se quiser, `prices_csv` |
+| `PUT /api/portfolios/{id}` | altera ou renomeia |
+| `DELETE /api/portfolios/{id}` | apaga |
+
+- **As posições ficam sem criptografia no banco**, no volume `pg-data` do Docker, só no seu computador.
+- O arquivo de preços salvo não se atualiza sozinho: envie um novo e clique em **Salvar alterações**.
+- O histórico dos limites é separado e segue o nome: renomear ou apagar a carteira não muda o que já foi gravado.
+- `docker compose down` mantém as carteiras; `docker compose down -v` apaga tudo.
+
 ## Limites de VaR
 
 A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Para criar, alterar e apagar, use a aba **Cadastro** da tela **Limites**, na [interface](#interface), ou a API. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
@@ -246,7 +263,7 @@ Invoke-RestMethod http://localhost:8080/api/limits -Method Post -ContentType app
 - `method`, `confidence` e `horizon_days`: os mesmos valores do resultado do VaR. Só pode haver um limite para cada combinação.
 - `warning_pct`: a partir de que parte do limite pedir atenção; 0.8 se não for informado.
 
-Os limites valem para qualquer carteira enviada, porque a API ainda não guarda carteiras.
+Os limites valem para qualquer carteira enviada, salva ou não.
 
 ### Alertas de consumo
 
@@ -269,7 +286,7 @@ O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa class
 
 Na [interface](#interface), dê um nome à carteira e calcule. A aba **Consumo** da tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano.
 
-O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. São guardados o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
+O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. O histórico guarda o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
 
 | Rota | O que faz |
 |---|---|

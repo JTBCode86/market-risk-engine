@@ -1,7 +1,7 @@
 """Carteira e calculo do VaR, usados pelo painel lateral e pelas telas.
 
-Na sessao: `example` (usar a carteira de exemplo), `portfolio_file` (carteira valida) e `report`
-(ultimo VaR dela).
+Na sessao: `portfolio_file` (carteira valida) e `report` (ultimo VaR dela). A carteira aberta sem
+upload, salva ou de exemplo, fica em `opened` (veja `saved.py`).
 """
 
 from pathlib import Path
@@ -9,6 +9,7 @@ from pathlib import Path
 import streamlit as st
 
 from client import ApiError, api
+from saved import close
 
 EXAMPLE = Path(__file__).with_name("carteira_demo.csv")
 
@@ -21,12 +22,10 @@ def excel_example() -> bytes:
 
 def use_example() -> None:
     """Troca a carteira pela de exemplo; um campo novo descarta o arquivo que estava no antigo."""
-    st.session_state["example"] = True
+    close()
+    payload = {"csv": EXAMPLE.read_text("utf-8")}
+    st.session_state["opened"] = {"id": None, "name": "", "payload": payload}
     st.session_state["upload"] = st.session_state.get("upload", 0) + 1
-
-
-def drop_example() -> None:
-    st.session_state.pop("example", None)
 
 
 def calculate() -> bool:
