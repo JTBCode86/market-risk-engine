@@ -45,12 +45,20 @@ resource "aws_s3_bucket" "reports" {
   bucket = "mre-reports"
 }
 
-resource "aws_sqs_queue" "risk_calc_requests" {
-  name = "mre-risk-calc-requests"
+# as duas filas dos relatorios tambem vem do docker compose no LocalStack
+resource "aws_sqs_queue" "report_failed" {
+  count = var.use_localstack ? 0 : 1
+  name  = "mre-report-failed"
 }
 
-resource "aws_sqs_queue" "risk_calc_results" {
-  name = "mre-risk-calc-results"
+resource "aws_sqs_queue" "report_requests" {
+  count                      = var.use_localstack ? 0 : 1
+  name                       = "mre-report-requests"
+  visibility_timeout_seconds = 180
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.report_failed[0].arn
+    maxReceiveCount     = 3
+  })
 }
 
 resource "aws_secretsmanager_secret" "market_data_api" {

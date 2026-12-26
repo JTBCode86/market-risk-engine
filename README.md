@@ -25,7 +25,7 @@ docker compose -f docker-compose.release.yml up -d
 
 A interface fica em http://localhost:8501 e a API em http://localhost:8080, acessíveis só deste computador, porque a API não tem login. Para atualizar, rode antes o mesmo comando com `pull` no lugar de `up -d`. Para usar uma versão específica, defina `MRE_VERSION` com o hash completo do commit.
 
-A tela **Relatórios** precisa também do LocalStack, que simula o S3 da AWS. A imagem dele é grande (cerca de 2 GB em disco), e por isso só sobe com `--profile s3`:
+A tela **Relatórios** precisa também do LocalStack, que simula o S3 e o SQS da AWS. A imagem dele é grande (cerca de 2 GB em disco), e por isso só sobe com `--profile s3`:
 
 ```powershell
 docker compose -f docker-compose.release.yml --profile s3 up -d
@@ -53,7 +53,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
 - **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
-- **Relatórios:** gera o relatório da carteira em PDF ou Excel, guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
+- **Relatórios:** pede o relatório da carteira em PDF ou Excel, que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
 
 As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
@@ -315,18 +315,22 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post 
 
 ### Relatórios guardados no S3
 
-A API Java também gera o relatório e o guarda em um bucket do S3, `mre-reports`. No seu computador, o S3 é simulado pelo LocalStack, sem conta na AWS e sem custo.
+A API Java também gera o relatório em segundo plano e o guarda em um bucket do S3, `mre-reports`. O pedido espera em uma fila do SQS, `mre-report-requests`. No seu computador, o S3 e o SQS são simulados pelo LocalStack, sem conta na AWS e sem custo.
 
 | Pedido | O que faz |
 |---|---|
-| `POST /api/reports` | gera e guarda; o corpo é o mesmo do relatório avulso, mais `format` (`pdf` ou `excel`) e, se quiser, `portfolio` (o nome) |
-| `GET /api/reports` | lista, do mais novo para o mais antigo |
+| `POST /api/reports` | pede e responde na hora (202); o corpo é o mesmo do relatório avulso, mais `format` (`pdf` ou `excel`) e, se quiser, `portfolio` (o nome) |
+| `GET /api/reports` | lista, do mais novo para o mais antigo; `status` é `QUEUED` (na fila), `RUNNING` (gerando), `READY` (pronto) ou `FAILED` (falhou, com o motivo em `error`) |
+| `POST /api/reports/{id}/retry` | tenta de novo um que falhou |
 | `GET /api/reports/{id}/file` | baixa |
-| `DELETE /api/reports/{id}` | apaga |
+| `DELETE /api/reports/{id}` | apaga, ou cancela um que ainda não ficou pronto |
 
 - **Os relatórios somem quando o LocalStack para ou reinicia**, porque a versão gratuita não grava o S3 em disco. Baixe os que quiser manter.
+- **Falhas:** se uma fonte de dados ou o cálculo estiver fora do ar, há até três tentativas. Depois disso, a mensagem vai para a fila `mre-report-failed` e a tela mostra o motivo. Uma carteira recusada pelo cálculo falha de uma vez. Com a chave da EODHD, cada tentativa pode gastar uma consulta por ticker que falhou.
+- **Um pedido não se perde se o LocalStack reiniciar:** ele fica também no PostgreSQL, com a carteira, até o relatório ficar pronto ou ser descartado. Se a mensagem sumir, é reenviada depois de cerca de 4 minutos.
+- Os relatórios são gerados um de cada vez.
 - Sem o LocalStack, essas rotas respondem 503 antes de calcular. O resto do sistema funciona normalmente.
-- Para usar um S3 de verdade, deixe `S3_ENDPOINT` vazio, informe o bucket em `S3_BUCKET`, a região em `AWS_REGION` e as credenciais do modo padrão da AWS. Isso não foi testado, pode ter custo e deixa os relatórios fora do seu computador.
+- Para usar a AWS de verdade, deixe `S3_ENDPOINT` vazio, informe o bucket em `S3_BUCKET` e a fila em `SQS_QUEUE`, a região em `AWS_REGION` e as credenciais do modo padrão da AWS. Isso não foi testado, pode ter custo e deixa os relatórios fora do seu computador.
 
 ## Indicadores de mercado
 

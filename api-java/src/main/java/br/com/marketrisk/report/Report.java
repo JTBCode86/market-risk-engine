@@ -5,13 +5,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Um relatorio guardado. A chave no S3 fica fora do JSON. */
+/** Um relatorio pronto ou a caminho. So o pronto tem tamanho e chave no S3; a chave fica fora do JSON. */
 public record Report(
         String id,
         String portfolio,
         String format,
-        long size,
+        Long size,
         @JsonProperty("created_at") Instant createdAt,
+        ReportRequest.Status status,
+        String error,
         @JsonIgnore String key) {
 
     public static final Map<String, String> EXTENSIONS = Map.of("pdf", "pdf", "excel", "xlsx");

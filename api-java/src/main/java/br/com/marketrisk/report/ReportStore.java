@@ -19,7 +19,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
- * Guarda os relatorios em um bucket do S3. O bucket e o unico registro: a chave
+ * Guarda os relatorios em um bucket do S3. O bucket e o unico registro dos prontos: a chave
  * {@code reports/<id>/<carteira>.<extensao>} traz tudo o que a lista mostra.
  */
 @Component
@@ -46,16 +46,19 @@ public class ReportStore {
         s3.headBucket(request -> request.bucket(bucket));
     }
 
-    public Report save(String portfolio, String format, byte[] content) {
-        Instant now = Instant.now();
-        String id = TIME.format(now) + "-" + UUID.randomUUID().toString().substring(0, 8);
+    /** Em ordem de criacao. */
+    public static String newId() {
+        return TIME.format(Instant.now()) + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** Guardar de novo com o mesmo id troca o arquivo. */
+    public void save(String id, String portfolio, String format, byte[] content) {
         // o nome e livre: codificado, uma barra nele nao vira outra pasta
         String name = URLEncoder.encode(portfolio, StandardCharsets.UTF_8);
         String key = PREFIX + id + "/" + name + "." + Report.EXTENSIONS.get(format);
-        Report report = new Report(id, portfolio, format, content.length, now, key);
-        s3.putObject(request -> request.bucket(bucket).key(key).contentType(report.contentType()),
+        String type = Report.CONTENT_TYPES.get(format);
+        s3.putObject(request -> request.bucket(bucket).key(key).contentType(type),
                 RequestBody.fromBytes(content));
-        return report;
     }
 
     /** Do mais novo para o mais antigo. */
@@ -98,6 +101,8 @@ public class ReportStore {
                 key.group(3).equals("pdf") ? "pdf" : "excel",
                 object.size(),
                 object.lastModified(),
+                ReportRequest.Status.READY,
+                null,
                 object.key()));
     }
 }

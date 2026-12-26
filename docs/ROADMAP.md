@@ -102,6 +102,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Carteiras salvas com nome no PostgreSQL (`/api/portfolios`), abertas pelo painel lateral
 - [x] Posições montadas e editadas na tela Carteira, com opção de desfazer e de baixar o CSV
 - [x] Tela Comparar: risco de duas carteiras lado a lado e o que mudou nas posições
+- [x] Relatórios gerados em segundo plano: pedidos em uma fila SQS simulada, com novas tentativas, fila de falhas e a situação de cada um na tela
 
 ---
 
