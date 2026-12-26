@@ -1,61 +1,132 @@
-﻿# market-risk-engine
+# Market Risk Engine
 
-Motor de risco de mercado e tesouraria: calcula VaR (e CVaR) de carteiras com Ações, FIIs, Opções, CRI, CRA, Debêntures e Renda Fixa.
+[![CI](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?logo=springboot&logoColor=white)
 
-## Arquitetura (monorepo)
+Motor de risco de mercado para carteiras brasileiras. Envie as suas posições em ações, FIIs, renda fixa, crédito privado e opções, e veja quanto a carteira pode perder, de onde vem o risco e se ele cabe nos seus limites.
 
-| Pasta | Papel | Tecnologia |
-|---|---|---|
-| `engine-python/` | Cálculo de risco (VaR, CVaR, Monte Carlo, precificação) | Python, FastAPI, numpy/pandas/scipy |
-| `api-java/` | API, ingestão/validação de carteiras, orquestração, limites | Java, Spring Boot |
-| `ui/` | Interface | Streamlit |
-| `infra/` | AWS simulada localmente e IaC | LocalStack, Terraform |
+O sistema roda inteiro no seu computador, com fontes de dados gratuitas.
 
-Ambiente local: `docker compose up` (LocalStack + PostgreSQL + serviços).
+> **Projeto educacional.** Os resultados são estimativas e não são recomendação de investimento.
 
-**Não há login.** O sistema é para uso no próprio computador, e por isso todas as portas só abrem nele (`127.0.0.1`). Não o exponha à rede ou à internet: quem tiver acesso pode mudar os limites, ver o histórico e gastar a sua cota da EODHD.
+## O problema
 
-### Rodar sem compilar
+Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma acompanhar quanto ganhou, mas não quanto pode perder. Cada classe reage a coisas diferentes, como bolsa, juros, inflação e crédito, e somar os riscos de cabeça não funciona.
 
-Cada merge na `main` publica as imagens prontas no GitHub. Só é preciso ter o Docker e uma cópia do repositório:
+| Pergunta | Como o sistema responde |
+|---|---|
+| Quanto posso perder em um dia ruim? | VaR histórico, paramétrico e Monte Carlo, a 95% e 99%, em 1 e 10 dias |
+| E se for pior que isso? | CVaR, a perda média nos piores casos |
+| De onde vem o risco? | VaR por classe e contribuição de cada posição |
+| E em uma crise? | Stress tests, inclusive pelo beta de cada ação |
+| Dá para confiar no número? | Backtesting com o teste de Kupiec |
+| Estou dentro do que aceito perder? | Limites de VaR, com alerta e histórico |
+
+## Sumário
+
+- [Demonstração](#demonstração)
+- [Como executar](#como-executar)
+- [Arquitetura](#arquitetura)
+- [Tecnologias](#tecnologias)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Testes](#testes)
+- [Como os cálculos funcionam](#como-os-cálculos-funcionam)
+  - [O que é o VaR](#o-que-é-o-var)
+  - [CVaR (Expected Shortfall)](#cvar-expected-shortfall)
+  - [VaR Monte Carlo](#var-monte-carlo)
+  - [VaR por classe](#var-por-classe)
+  - [Contribuição de cada posição](#contribuição-de-cada-posição)
+  - [Renda fixa](#renda-fixa)
+  - [Crédito privado](#crédito-privado)
+  - [Opções](#opções)
+  - [Backtesting](#backtesting)
+  - [Stress tests](#stress-tests)
+- [Uso de inteligência artificial](#uso-de-inteligência-artificial)
+- [Documentação e contribuição](#documentação-e-contribuição)
+- [Licença](#licença)
+
+## Demonstração
+
+As carteiras e os preços abaixo são fictícios.
+
+### Importar a carteira e os preços
+
+Envie a carteira em CSV, dê um nome a ela, envie os preços das ações e FIIs e calcule.
+
+![Envio da carteira e dos preços em CSV, seguido do cálculo do VaR](docs/img/importar-carteira.gif)
+
+### Analisar o risco
+
+VaR, stress, backtesting e consumo dos limites da mesma carteira.
+
+![Telas de VaR, Stress, Backtesting e Limites](docs/img/analisar-risco.gif)
+
+### Gerar o relatório
+
+O PDF ou o Excel é gerado em segundo plano, e a tela avisa quando fica pronto.
+
+![Pedido de um relatório em PDF, que é gerado em segundo plano](docs/img/gerar-relatorio.gif)
+
+O que cada tela faz está na [referência](docs/REFERENCIA.md#interface).
+
+## Como executar
+
+### 1. Prepare o computador
+
+Você precisa do [Docker](https://docs.docker.com/get-started/get-docker/) com o Compose e do [Git](https://git-scm.com/downloads). Não é preciso instalar Python nem Java.
 
 ```powershell
-docker compose -f docker-compose.release.yml up -d
+git clone https://github.com/JTBCode86/market-risk-engine.git
 ```
 
-A interface fica em http://localhost:8501 e a API em http://localhost:8080, acessíveis só deste computador, porque a API não tem login. Para atualizar, rode antes o mesmo comando com `pull` no lugar de `up -d`. Para usar uma versão específica, defina `MRE_VERSION` com o hash completo do commit.
+```powershell
+cd market-risk-engine
+```
 
-A tela **Relatórios** precisa também do LocalStack, que simula o S3 e o SQS da AWS. A imagem dele é grande (cerca de 2 GB em disco), e por isso só sobe com `--profile s3`:
+### 2. Suba o sistema
+
+As imagens prontas são publicadas a cada merge na `main`:
 
 ```powershell
 docker compose -f docker-compose.release.yml --profile s3 up -d
 ```
 
-## Teste rápido
+O `--profile s3` inclui o LocalStack, que simula a AWS e é usado só na tela **Relatórios**. Ele ocupa cerca de 2 GB em disco; sem essa opção, o resto do sistema funciona normalmente.
 
-Com o ambiente no ar, calcule o VaR da carteira de exemplo no PowerShell. Não precisa de conta nem de chave:
+Para compilar a partir do código, use `docker compose up -d --build` no lugar do comando acima.
 
-```powershell
-$corpo = @{ csv = "$(Get-Content -Raw examples/carteira_demo.csv)" } | ConvertTo-Json
-Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentType application/json -Body $corpo
+### 3. Abra a interface
+
+Acesse <http://localhost:8501> e clique em **Usar carteira de exemplo**. Ela não precisa de conta, chave nem arquivo de preços. A API fica em `http://localhost:8080`.
+
+Na primeira vez, o sistema baixa os dados públicos, e um cálculo pode levar mais de um minuto. Depois, eles [ficam guardados](docs/REFERENCIA.md#cache-de-dados).
+
+### 4. Use os seus dados
+
+São dois arquivos CSV. O da carteira tem uma linha por posição; `quantity` é negativa nas posições vendidas:
+
+```csv
+asset_type,ticker,quantity,price,maturity,rate,index
+ACAO,ABCD3,500,40,,,
+FII,IJKL11,150,100,,,
+RENDA_FIXA,CDB BANCO,10,1000,2029-06-15,1.10,CDI
 ```
 
-## Interface
+O de preços tem uma coluna `date` e uma por ação ou FII, com pelo menos 101 dias do último ano:
 
-Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie a sua em CSV pelo painel lateral. O menu agrupa as telas por assunto, e no fim de cada uma há atalhos para a anterior e a próxima.
+```csv
+date,ABCD3,IJKL11
+2026-12-22,39.80,99.90
+2026-12-23,40.00,100.00
+```
 
-- **Sobre:** o que o sistema faz, o problema que resolve e cada cálculo com um exemplo simples. É a tela inicial.
-- **Mercado:** Selic, IPCA, dólar e euro no último ano, e links para acompanhar bolsa, juros, economia e notícias (veja [Indicadores de mercado](#indicadores-de-mercado)).
-- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha. Com um nome, a carteira pode ser salva e aberta de novo pelo painel lateral (veja [Carteiras salvas](#carteiras-salvas)). As posições também podem ser montadas do zero ou editadas na própria tela, com as taxas em %, para ver o efeito no risco; a carteira salva só muda em **Salvar alterações**. **Baixar CSV** entrega o resultado no formato do Excel em português.
-- **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
-- **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
-- **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
-- **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
-- **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
-- **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
-- **Relatórios:** pede o relatório da carteira em PDF ou Excel, que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
+As colunas de renda fixa, crédito e opções estão nas explicações de cada classe, mais abaixo. Um exemplo com todas as classes está em [`examples/carteira_demo.csv`](examples/carteira_demo.csv).
 
-As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
+#### Formato dos arquivos
 
 O CSV da carteira e o de preços podem vir em dois formatos, reconhecidos sozinhos:
 
@@ -66,9 +137,7 @@ O CSV da carteira e o de preços podem vir em dois formatos, reconhecidos sozinh
 
 No formato do Excel, **`1.234` é recusado**, porque pode ser 1234 ou 1,234: escreva `1234` ou `1.234,00`. Células com `R$` ou `%` também não são aceitas; use números simples (9,5% ao ano é `0,095`). A tela **Carteira** tem um exemplo pronto em cada formato. O CSV de cenários de stress, que só a API recebe, aceita apenas o formato comum.
 
-Para calcular ações e FIIs sem chave da EODHD, envie também o arquivo de preços, descrito a seguir.
-
-## Preços de ações e FIIs
+#### De onde vêm os preços
 
 Cada ticker usa a primeira fonte disponível, todas gratuitas:
 
@@ -78,9 +147,171 @@ Cada ticker usa a primeira fonte disponível, todas gratuitas:
 
 **Limite de uso da EODHD:** a chave é pessoal, e os dados e resultados obtidos com ela [não podem ser mostrados a outras pessoas](https://eodhd.com/help/personal-use). Não publique o serviço com uma chave configurada. Para mostrar o projeto, use os tickers `DEMO`.
 
-## VaR de renda fixa
+### Usar pela API
 
-O cálculo usa um ano de curvas prefixada e IPCA, montadas com as [taxas do Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto) (dados abertos, licença ODbL). O download é automático (veja [Cache de dados](#cache-de-dados)).
+Com o sistema no ar, calcule o VaR da carteira de exemplo no PowerShell, a partir da pasta do projeto:
+
+```powershell
+$corpo = @{ csv = "$(Get-Content -Raw examples/carteira_demo.csv)" } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/portfolio/var -Method Post -ContentType application/json -Body $corpo
+```
+
+Todas as rotas estão na [referência](docs/REFERENCIA.md).
+
+### Atualizar e parar
+
+Para atualizar, baixe as imagens novas e repita o passo 2:
+
+```powershell
+docker compose -f docker-compose.release.yml --profile s3 pull
+```
+
+Para parar, mantendo as carteiras e os limites salvos:
+
+```powershell
+docker compose -f docker-compose.release.yml --profile s3 down
+```
+
+Com `-v` no fim, o último comando apaga também os dados salvos. Para fixar uma versão, defina `MRE_VERSION` com o hash completo do commit.
+
+> **Não há login.** O sistema é para uso no próprio computador, e todas as portas só abrem nele (`127.0.0.1`). Não o exponha à rede ou à internet: quem tiver acesso pode ver as carteiras, mudar os limites e gastar a sua cota da EODHD.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    U([Navegador]) --> UI[Interface<br/>Streamlit]
+    UI --> API[API<br/>Java e Spring Boot]
+    API --> ENG[Motor de cálculo<br/>Python e FastAPI]
+    API --> DB[(PostgreSQL)]
+    API <--> SQS[[Fila SQS<br/>LocalStack]]
+    API --> S3[(Bucket S3<br/>LocalStack)]
+    ENG --> CACHE[(Cache em disco)]
+    ENG --> SRC[Tesouro, Banco Central,<br/>IBGE, CVM e EODHD]
+```
+
+- **Interface:** só mostra e envia dados. Toda conta passa pela API.
+- **API Java:** é a porta de entrada. Guarda carteiras, limites e histórico, compara o VaR com os limites e cuida da fila de relatórios.
+- **Motor em Python:** calcula o risco e busca os dados de mercado. Não guarda carteiras.
+- **Relatórios:** o pedido vai para uma fila e é atendido em segundo plano. Se uma fonte falhar, há novas tentativas; depois delas, ele segue para uma fila de falhas, com o motivo na tela.
+
+**Decisões principais**
+
+| Decisão | Motivo |
+|---|---|
+| Cálculo em Python, separado da API em Java | cada linguagem no que faz melhor: bibliotecas numéricas de um lado, regras e persistência do outro |
+| Só fontes abertas ou com a chave do próprio usuário | os termos da B3, da ANBIMA e do Yahoo não permitem a coleta automatizada |
+| AWS simulada com LocalStack | usar S3 e SQS sem conta e sem custo |
+| Dados públicos em cache, baixados em segundo plano | o cálculo continua funcionando quando uma fonte sai do ar |
+
+## Tecnologias
+
+| Área | Tecnologias |
+|---|---|
+| Cálculo | Python 3.12, NumPy, pandas, SciPy, FastAPI |
+| Relatórios | ReportLab (PDF), openpyxl (Excel) |
+| API | Java 21, Spring Boot 3.3, Flyway, AWS SDK |
+| Interface | Streamlit, Altair |
+| Dados | PostgreSQL 16 |
+| Nuvem simulada | LocalStack (S3 e SQS), Terraform |
+| Qualidade e entrega | pytest, Ruff, JUnit, Maven, GitHub Actions, CodeQL, Dependabot, Docker |
+
+## Estrutura do repositório
+
+```text
+market-risk-engine/
+├── engine-python/        Motor de cálculo
+│   ├── src/              VaR, renda fixa, crédito, opções, stress e fontes de dados
+│   ├── scripts/          Validação da renda fixa contra os preços oficiais
+│   └── tests/
+├── api-java/             API: carteiras, limites, histórico e fila de relatórios
+│   └── src/
+│       ├── main/         Código e migrações do banco (Flyway)
+│       └── test/
+├── ui/                   Interface Streamlit
+│   ├── views/            Uma tela por arquivo
+│   └── tests/
+├── infra/                Terraform para a AWS simulada
+├── docs/                 Referência, roadmap, validação e imagens
+├── examples/             Carteira de exemplo
+├── .github/              CI, publicação das imagens e modelo de PR
+├── docker-compose.yml            Sobe compilando o código
+└── docker-compose.release.yml    Sobe com as imagens prontas
+```
+
+## Testes
+
+São mais de 800 testes automatizados, que rodam em cada pull request.
+
+| Parte | O que é testado | Como rodar, a partir da pasta |
+|---|---|---|
+| `engine-python/` | fórmulas, fontes de dados e API de cálculo | `pip install -e ".[dev]"`, `ruff check .` e `pytest` |
+| `api-java/` | rotas, limites, banco, S3 e fila | `mvn verify`, com o JDK 21 |
+| `ui/` | todas as telas, com uma API falsa | `pip install -r requirements.txt pytest` e `pytest` |
+
+Além deles, o CI:
+
+- constrói as imagens e **percorre todas as telas com o sistema de verdade no ar**;
+- analisa a segurança do código com o CodeQL;
+- só publica as imagens depois que os testes e essa verificação passam.
+
+**Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
+
+## Como os cálculos funcionam
+
+### O que é o VaR
+
+O VaR (*Value at Risk*) responde: **quanto a carteira pode perder em um dia ruim?** Um VaR de 99% em 1 dia de R$ 1.000 significa que, em 99 de cada 100 dias, a perda deve ficar abaixo de R$ 1.000. No dia que sobra, ela pode ser maior.
+
+| Método | Como calcula | Ponto fraco |
+|---|---|---|
+| Histórico | aplica à carteira de hoje as variações de cada dia do último ano | só conhece o que aconteceu nesse ano |
+| Paramétrico | usa as volatilidades e correlações, supondo retornos normais | subestima quedas extremas |
+| Monte Carlo | simula 50 mil dias com essas volatilidades e correlações | também supõe retornos normais |
+
+Todos saem a 95% e 99%, em 1 e 10 dias.
+
+### CVaR (Expected Shortfall)
+
+O VaR diz qual perda só é superada em 5% ou 1% dos casos, mas não diz de quanto é a perda quando isso acontece. O CVaR responde: é a **perda média nesses piores casos**. Ele aparece em `cvar` e `cvar_pct` em cada item de `results`, e em `cvar` em cada item de `by_class`. A lista `daily` traz o resultado de cada dia usado no VaR histórico, sem o spread de crédito; `market_cvar` é o CVaR também sem ele.
+
+- **Histórico:** média dos piores dias do último ano. A 99% são só 2 ou 3 dias, então o número muda bastante quando um deles sai do período.
+- **Paramétrico e Monte Carlo:** supõem retornos normais e tendem a subestimar perdas extremas.
+
+O CVaR do spread de crédito é somado ao de mercado, como no VaR.
+
+### VaR Monte Carlo
+
+O método `monte_carlo` do `POST /portfolio/var` simula 50 mil variações diárias de ações, FIIs, títulos e juros, com as volatilidades e correlações do último ano. A semente é fixa: a mesma carteira com os mesmos dados dá sempre o mesmo resultado.
+
+- **Sem opções**, ele repete o paramétrico, a menos de um erro de amostragem de cerca de 1%.
+- **Com opções**, mostra perdas que o paramétrico não vê, porque recalcula o preço delas em cada cenário.
+
+Limite: **os retornos simulados seguem a distribuição normal**, que subestima quedas extremas. O histórico não tem esse limite, mas só conhece os dias do último ano.
+
+### VaR por classe
+
+O `POST /portfolio/var` também mostra de onde vem o risco, separado por ações, FIIs, opções, renda fixa, debêntures, CRI e CRA:
+
+- `classes`: valor de mercado e exposição de cada classe;
+- `by_class`: VaR de cada classe, como se ela fosse a carteira inteira, em todos os métodos, confianças e prazos;
+- `diversification`, em cada item de `results`: soma dos VaR das classes menos o VaR da carteira. É o quanto o risco cai porque as classes não perdem todas no mesmo dia.
+
+Cada opção fica na classe `OPCAO`, separada da ação que ela protege: a proteção aparece na diversificação. Nos métodos histórico e Monte Carlo, a diversificação pode ser negativa, porque o VaR nem sempre diminui quando se juntam posições.
+
+### Contribuição de cada posição
+
+A lista `contributions` do `POST /portfolio/var` mostra quais posições pesam no risco da carteira:
+
+- `component`: parte do VaR que vem da posição, em R$. A soma de todas é o VaR da carteira. Um valor negativo indica que a posição protege a carteira;
+- `share`: `component` dividido pelo VaR total;
+- `marginal`: quanto o VaR muda, em R$, para cada R$ 1 a mais comprado naquela posição. Vale para mudanças pequenas.
+
+O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um ano tem poucos dias muito ruins para dividir o risco por posição com confiança. No Monte Carlo, a divisão é uma estimativa: em um teste com muita proteção entre as posições, o erro típico chegou a 3% do VaR.
+
+### Renda fixa
+
+O cálculo usa um ano de curvas prefixada e IPCA, montadas com as [taxas do Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto) (dados abertos, licença ODbL). O download é automático (veja [Cache de dados](docs/REFERENCIA.md#cache-de-dados)).
 
 Não há curva DI aberta. Os papéis em CDI e os prefixados privados usam a curva prefixada do Tesouro como aproximação.
 
@@ -91,7 +322,7 @@ Na carteira, use `asset_type` = `RENDA_FIXA`:
 | Títulos públicos | `LTN`, `NTNF`, `NTNB`, `NTNBP` (principal), `LFT` | preço de mercado | não usados |
 | CDB, LCI e LCA | `CDB`, `LCI`, `LCA` | valor atualizado (na curva) | `0.13` e `PRE`; `1.10` e `CDI` (110% do CDI); `0.02` e `CDI+`; `0.06` e `IPCA` |
 
-## Crédito privado na carteira
+### Crédito privado
 
 Debêntures, CRI e CRA (`asset_type` = `DEBENTURE`, `CRI` ou `CRA`) exigem `maturity`, `rate` e `index`, nas mesmas unidades dos CDBs. `price` é o preço de mercado, com os juros já corridos. Colunas opcionais:
 
@@ -120,7 +351,7 @@ As duas partes são somadas, e todos os spreads pioram juntos: é uma escolha co
 
 Limites: **o risco de calote do emissor não está no VaR**, e carência, resgate antecipado e amortização irregular não são tratados.
 
-## Opções
+### Opções
 
 As opções entram no `POST /portfolio/var`. Na carteira, cada uma usa `strike`, `option_type` (`CALL` ou `PUT`), `underlying`, `maturity` e, se necessário, `exercise_style`:
 
@@ -147,45 +378,7 @@ As gregas valem para a posição inteira e mostram o ganho (+) ou a perda (-) em
 - **theta:** passa 1 dia útil;
 - **rho:** o juro anual sobe 1 ponto percentual.
 
-## VaR Monte Carlo
-
-O método `monte_carlo` do `POST /portfolio/var` simula 50 mil variações diárias de ações, FIIs, títulos e juros, com as volatilidades e correlações do último ano. A semente é fixa: a mesma carteira com os mesmos dados dá sempre o mesmo resultado.
-
-- **Sem opções**, ele repete o paramétrico, a menos de um erro de amostragem de cerca de 1%.
-- **Com opções**, mostra perdas que o paramétrico não vê, porque recalcula o preço delas em cada cenário.
-
-Limite: **os retornos simulados seguem a distribuição normal**, que subestima quedas extremas. O histórico não tem esse limite, mas só conhece os dias do último ano.
-
-## CVaR (Expected Shortfall)
-
-O VaR diz qual perda só é superada em 5% ou 1% dos casos, mas não diz de quanto é a perda quando isso acontece. O CVaR responde: é a **perda média nesses piores casos**. Ele aparece em `cvar` e `cvar_pct` em cada item de `results`, e em `cvar` em cada item de `by_class`. A lista `daily` traz o resultado de cada dia usado no VaR histórico, sem o spread de crédito; `market_cvar` é o CVaR também sem ele.
-
-- **Histórico:** média dos piores dias do último ano. A 99% são só 2 ou 3 dias, então o número muda bastante quando um deles sai do período.
-- **Paramétrico e Monte Carlo:** supõem retornos normais e tendem a subestimar perdas extremas.
-
-O CVaR do spread de crédito é somado ao de mercado, como no VaR.
-
-## VaR por classe
-
-O `POST /portfolio/var` também mostra de onde vem o risco, separado por ações, FIIs, opções, renda fixa, debêntures, CRI e CRA:
-
-- `classes`: valor de mercado e exposição de cada classe;
-- `by_class`: VaR de cada classe, como se ela fosse a carteira inteira, em todos os métodos, confianças e prazos;
-- `diversification`, em cada item de `results`: soma dos VaR das classes menos o VaR da carteira. É o quanto o risco cai porque as classes não perdem todas no mesmo dia.
-
-Cada opção fica na classe `OPCAO`, separada da ação que ela protege: a proteção aparece na diversificação. Nos métodos histórico e Monte Carlo, a diversificação pode ser negativa, porque o VaR nem sempre diminui quando se juntam posições.
-
-## Contribuição de cada posição
-
-A lista `contributions` do `POST /portfolio/var` mostra quais posições pesam no risco da carteira:
-
-- `component`: parte do VaR que vem da posição, em R$. A soma de todas é o VaR da carteira. Um valor negativo indica que a posição protege a carteira;
-- `share`: `component` dividido pelo VaR total;
-- `marginal`: quanto o VaR muda, em R$, para cada R$ 1 a mais comprado naquela posição. Vale para mudanças pequenas.
-
-O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um ano tem poucos dias muito ruins para dividir o risco por posição com confiança. No Monte Carlo, a divisão é uma estimativa: em um teste com muita proteção entre as posições, o erro típico chegou a 3% do VaR.
-
-## Backtesting
+### Backtesting
 
 `POST /api/portfolio/backtest` recebe o mesmo corpo do VaR e mostra se o limite calculado teria funcionado. A carteira de hoje é aplicada aos dias passados: em cada dia, o VaR de 1 dia usa só os 250 dias anteriores, e a perda do dia é comparada com ele.
 
@@ -201,7 +394,7 @@ Limites:
 - O teste só conta as exceções. Não vê o tamanho da perda nem se elas aconteceram em dias seguidos.
 - O risco de spread do crédito privado e o Monte Carlo ficam de fora.
 
-## Stress tests
+### Stress tests
 
 `POST /api/portfolio/stress` recebe o mesmo corpo do VaR e mostra quanto a carteira ganharia ou perderia (`pnl`, negativo é perda) em situações extremas, no total e por classe. Todos os choques de um cenário acontecem juntos, e títulos, crédito e opções são recalculados.
 
@@ -212,7 +405,7 @@ Limites:
 | `credit_crisis` | -10% | -10% | +1 p.p. | +1 p.p. | +4 p.p. | +25% |
 | `rally` | +20% | +10% | -2,5 p.p. | -1,5 p.p. | -0,5 p.p. | -25% |
 
-### Stress pelo beta
+#### Stress pelo beta
 
 Nos cenários, todas as ações se movem igual. Cada cenário traz também `with_beta`, em que o choque de ações é multiplicado pelo beta de cada uma: com beta 1,5, uma queda de 30% vira 45%. O beta compara as variações diárias da ação e do mercado no último ano, com pelo menos 101 datas em comum. A lista `betas` mostra o beta, a correlação e o período de cada ação.
 
@@ -222,7 +415,7 @@ Nos cenários, todas as ações se movem igual. Cada cenário traz também `with
 - **Índice ainda não baixado:** `beta_problem` diz o motivo, e o resto do resultado sai normalmente.
 - **Limites:** o beta olha para o passado e pode mudar em uma crise. Um dia extremo pesa muito nele: em 26/10/2026, o índice dos fundos caiu 13,9%. Com correlação perto de zero, diz pouco. Em BDRs e ETFs de fora do Brasil, é pouco confiável.
 
-### Piores dias e cenários próprios
+#### Piores dias e cenários próprios
 
 A lista `worst_days` aplica à carteira de hoje os cinco piores dias do último ano, sem o spread de crédito.
 
@@ -239,147 +432,40 @@ Limites:
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
 - No resultado principal, todas as ações se movem igual. A curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
 
-## Carteiras salvas
+## Uso de inteligência artificial
 
-A API Java guarda no PostgreSQL o CSV da carteira e, se houver, o de preços, como foram enviados. Só é salvo o que você manda salvar.
+Este projeto foi desenvolvido com apoio intenso de IA, e isso fica registrado aqui por transparência.
 
-| Pedido | O que faz |
+**Ferramentas**
+
+- **[Claude Code](https://claude.com/claude-code)**, da Anthropic: escreveu a maior parte do código, dos testes e da documentação, a partir de conversas com o autor.
+- **GitHub Copilot:** aparece como coautor em alguns commits.
+
+**Divisão do trabalho**
+
+| Autor | IA |
 |---|---|
-| `GET /api/portfolios` | lista nomes e datas |
-| `GET /api/portfolios/{id}` | devolve os arquivos |
-| `POST /api/portfolios` | salva; corpo com `name`, `csv` e, se quiser, `prices_csv` |
-| `PUT /api/portfolios/{id}` | altera ou renomeia |
-| `DELETE /api/portfolios/{id}` | apaga |
+| definiu o problema, o escopo e as prioridades | propôs planos e alternativas |
+| decidiu as fontes de dados, o custo zero e as funções | pesquisou fontes, termos de uso e fórmulas |
+| aprovou cada etapa; só ele faz os merges | escreveu código, testes e documentação |
+| avaliou as telas e pediu ajustes | executou os testes e corrigiu os defeitos encontrados |
 
-- **As posições ficam sem criptografia no banco**, no volume `pg-data` do Docker, só no seu computador.
-- O arquivo de preços salvo não se atualiza sozinho: envie um novo e clique em **Salvar alterações**.
-- O histórico dos limites é separado e segue o nome: renomear ou apagar a carteira não muda o que já foi gravado.
-- `docker compose down` mantém as carteiras; `docker compose down -v` apaga tudo.
+**Cuidados**
 
-## Limites de VaR
+- **A `main` é protegida:** as mudanças passam por um pull request, com testes, lint e análise de segurança.
+- **Os números são conferidos com fontes externas**, como os preços oficiais do Tesouro, e não só com testes escritos pela própria IA.
+- **As limitações de cada cálculo estão escritas** junto da explicação dele.
+- **A participação da IA é rastreável:** a maioria dos commits feitos com ela traz a linha `Co-authored-by`.
 
-A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Para criar, alterar e apagar, use a aba **Cadastro** da tela **Limites**, na [interface](#interface), ou a API. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
+Mesmo com esses cuidados, o código não passou por auditoria independente. Revise-o antes de usar em algo além de estudo.
 
-```powershell
-$limite = @{ scope = "PORTFOLIO"; method = "historical"; confidence = 0.99; horizon_days = 1; amount = 1500 } | ConvertTo-Json
-Invoke-RestMethod http://localhost:8080/api/limits -Method Post -ContentType application/json -Body $limite
-```
+## Documentação e contribuição
 
-| Rota | O que faz |
-|---|---|
-| `GET /api/limits` e `GET /api/limits/{id}` | lista todos ou mostra um |
-| `POST /api/limits` | cria |
-| `PUT /api/limits/{id}` | substitui por inteiro |
-| `DELETE /api/limits/{id}` | apaga |
+- [Referência](docs/REFERENCIA.md): telas, rotas da API, limites, relatórios e cache
+- [Roadmap](docs/ROADMAP.md): o que foi entregue em cada fase
+- [Validação da renda fixa](docs/VALIDACAO_FASE2.md)
+- [Como contribuir](CONTRIBUTING.md)
 
-- `scope`: `PORTFOLIO` ou uma classe (`ACAO`, `FII`, `OPCAO`, `CRI`, `CRA`, `DEBENTURE`, `RENDA_FIXA`).
-- `method`, `confidence` e `horizon_days`: os mesmos valores do resultado do VaR. Só pode haver um limite para cada combinação.
-- `warning_pct`: a partir de que parte do limite pedir atenção; 0.8 se não for informado.
+## Licença
 
-Os limites valem para qualquer carteira enviada, salva ou não.
-
-### Alertas de consumo
-
-Cada resposta de `POST /api/portfolio/var` traz o campo `limits`, com um item por limite. `usage` é o VaR dividido pelo limite (0.77 = 77%):
-
-| `status` | Significado |
-|---|---|
-| `OK` | consumo abaixo de `warning_pct` |
-| `WARNING` | chegou a `warning_pct`, mas ainda cabe no limite |
-| `BREACHED` | o VaR passou do limite |
-
-O `status` geral, em `limits.status`, é o pior de todos. Ele também pode ser:
-
-- `NO_LIMITS`: nenhum limite cadastrado;
-- `UNAVAILABLE`: não foi possível comparar, por exemplo com o banco fora do ar. O VaR vem normalmente, mas **os limites não foram verificados**.
-
-O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa classe, o consumo é zero. O alerta só aparece na resposta da API: não há envio de e-mail, e os relatórios em PDF e Excel não o mostram.
-
-### Painel de monitoramento
-
-Na [interface](#interface), dê um nome à carteira e calcule. A aba **Consumo** da tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano.
-
-O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. O histórico guarda o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
-
-| Rota | O que faz |
-|---|---|
-| `POST /api/portfolio/var` com `portfolio` | calcula e grava; `limits.recorded` diz se gravou |
-| `GET /api/limits/portfolios` | nomes das carteiras com histórico |
-| `GET /api/limits/history?portfolio=NOME` | consumo no último ano |
-
-Só entra no histórico o que você calcula: não há cálculo automático diário. Use sempre o mesmo nome para a mesma carteira.
-
-## Relatórios em PDF e Excel
-
-`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [teste rápido](#teste-rápido):
-
-```powershell
-Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.pdf
-```
-
-```powershell
-Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.xlsx
-```
-
-- O PDF traz um resumo para leitura; o Excel, todos os casos, com uma aba por assunto.
-- Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
-- Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
-
-### Relatórios guardados no S3
-
-A API Java também gera o relatório em segundo plano e o guarda em um bucket do S3, `mre-reports`. O pedido espera em uma fila do SQS, `mre-report-requests`. No seu computador, o S3 e o SQS são simulados pelo LocalStack, sem conta na AWS e sem custo.
-
-| Pedido | O que faz |
-|---|---|
-| `POST /api/reports` | pede e responde na hora (202); o corpo é o mesmo do relatório avulso, mais `format` (`pdf` ou `excel`) e, se quiser, `portfolio` (o nome) |
-| `GET /api/reports` | lista, do mais novo para o mais antigo; `status` é `QUEUED` (na fila), `RUNNING` (gerando), `READY` (pronto) ou `FAILED` (falhou, com o motivo em `error`) |
-| `POST /api/reports/{id}/retry` | tenta de novo um que falhou |
-| `GET /api/reports/{id}/file` | baixa |
-| `DELETE /api/reports/{id}` | apaga, ou cancela um que ainda não ficou pronto |
-
-- **Os relatórios somem quando o LocalStack para ou reinicia**, porque a versão gratuita não grava o S3 em disco. Baixe os que quiser manter.
-- **Falhas:** se uma fonte de dados ou o cálculo estiver fora do ar, há até três tentativas. Depois disso, a mensagem vai para a fila `mre-report-failed` e a tela mostra o motivo. Uma carteira recusada pelo cálculo falha de uma vez. Com a chave da EODHD, cada tentativa pode gastar uma consulta por ticker que falhou.
-- **Um pedido não se perde se o LocalStack reiniciar:** ele fica também no PostgreSQL, com a carteira, até o relatório ficar pronto ou ser descartado. Se a mensagem sumir, é reenviada depois de cerca de 4 minutos.
-- Os relatórios são gerados um de cada vez.
-- Sem o LocalStack, essas rotas respondem 503 antes de calcular. O resto do sistema funciona normalmente.
-- Para usar a AWS de verdade, deixe `S3_ENDPOINT` vazio, informe o bucket em `S3_BUCKET` e a fila em `SQS_QUEUE`, a região em `AWS_REGION` e as credenciais do modo padrão da AWS. Isso não foi testado, pode ter custo e deixa os relatórios fora do seu computador.
-
-## Indicadores de mercado
-
-`GET /api/market/indicators` devolve o último ano de cada indicador, em `indicators`; `missing` lista os que estão fora do ar.
-
-| `name` | Indicador | Fonte |
-|---|---|---|
-| `selic_target` | meta da Selic, em % ao ano | [Banco Central, série 432](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom) |
-| `selic` | Selic efetiva, em % ao ano | [Banco Central, série 1178](https://dadosabertos.bcb.gov.br/dataset/1178-taxa-de-juros---selic-anualizada-base-252) |
-| `ipca_12m` | IPCA acumulado em 12 meses, em % | [IBGE, tabela 1737](https://sidra.ibge.gov.br/tabela/1737) |
-| `usd` | dólar em R$, venda da PTAX | [Banco Central, série 1](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario) |
-| `eur` | euro em R$, venda da PTAX | [Banco Central, boletins de câmbio](https://dadosabertos.bcb.gov.br/dataset/taxas-de-cambio-todos-os-boletins-diarios) |
-
-Os dados do Banco Central são abertos, com licença ODbL. O Ibovespa e o CDI pertencem à B3 e aparecem só como links.
-
-## Cache de dados
-
-Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São cinco grupos: Tesouro, índices (IBGE e BCB), debêntures da CVM, indicadores de mercado e fundos do Ibovespa (CVM). Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
-
-- **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
-- **Conexão recusada pelo Tesouro:** acontece às vezes. O sistema tenta de novo sozinho, até duas vezes, antes de mostrar erro.
-- **Fundos do Ibovespa:** são cerca de 150 MB na primeira vez, com 10 segundos entre os arquivos, como o site pede; leva alguns minutos. Só as cotas dos fundos escolhidos ficam guardadas. Depois, os meses recentes são baixados uma vez por dia. Nenhum cálculo espera por esse download.
-- **Indicadores de mercado:** são buscados de novo depois de uma hora. Com a fonte fora do ar, a tela mostra os últimos guardados, com a data de cada um.
-- **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
-- **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.
-
-## Roadmap
-
-- Fase 0: Fundação
-- Fase 1: Ações e FIIs
-- Fase 2: Renda Fixa
-- Fase 3: Crédito Privado (Debêntures, CRI, CRA)
-- Fase 4: Opções
-- Fase 5: Consolidação (VaR por classe, backtesting, stress)
-- Fase 6: Refino
-- Fase 7: Limites e Monitoramento
-- Fase 8: Frontend (etapa final)
-
-Acompanhamento no GitHub Projects e Milestones.
-
+[MIT](LICENSE). Os dados públicos têm licenças próprias, citadas junto de cada fonte.

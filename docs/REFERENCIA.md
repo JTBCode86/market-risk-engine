@@ -1,0 +1,157 @@
+# Referência
+
+Telas, rotas da API e funcionamento de cada recurso. Para conhecer e instalar o sistema, comece pelo [README](../README.md).
+
+- [Interface](#interface)
+- [Carteiras salvas](#carteiras-salvas)
+- [Limites de VaR](#limites-de-var)
+- [Relatórios em PDF e Excel](#relatórios-em-pdf-e-excel)
+- [Indicadores de mercado](#indicadores-de-mercado)
+- [Cache de dados](#cache-de-dados)
+
+## Interface
+
+Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie a sua em CSV pelo painel lateral. O menu agrupa as telas por assunto, e no fim de cada uma há atalhos para a anterior e a próxima.
+
+- **Sobre:** o que o sistema faz, o problema que resolve e cada cálculo com um exemplo simples. É a tela inicial.
+- **Mercado:** Selic, IPCA, dólar e euro no último ano, e links para acompanhar bolsa, juros, economia e notícias (veja [Indicadores de mercado](#indicadores-de-mercado)).
+- **Carteira:** valor por classe e a tabela de posições, com os erros do arquivo explicados linha a linha. Com um nome, a carteira pode ser salva e aberta de novo pelo painel lateral (veja [Carteiras salvas](#carteiras-salvas)). As posições também podem ser montadas do zero ou editadas na própria tela, com as taxas em %, para ver o efeito no risco; a carteira salva só muda em **Salvar alterações**. **Baixar CSV** entrega o resultado no formato do Excel em português.
+- **VaR:** VaR e CVaR da carteira, comparação dos métodos, VaR por classe e contribuição de cada posição, com filtros de método, confiança e prazo.
+- **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
+- **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
+- **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções e teste de Kupiec.
+- **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
+- **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
+- **Relatórios:** pede o relatório da carteira em PDF ou Excel, que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
+
+As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
+
+## Carteiras salvas
+
+A API Java guarda no PostgreSQL o CSV da carteira e, se houver, o de preços, como foram enviados. Só é salvo o que você manda salvar.
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/portfolios` | lista nomes e datas |
+| `GET /api/portfolios/{id}` | devolve os arquivos |
+| `POST /api/portfolios` | salva; corpo com `name`, `csv` e, se quiser, `prices_csv` |
+| `PUT /api/portfolios/{id}` | altera ou renomeia |
+| `DELETE /api/portfolios/{id}` | apaga |
+
+- **As posições ficam sem criptografia no banco**, no volume `pg-data` do Docker, só no seu computador.
+- O arquivo de preços salvo não se atualiza sozinho: envie um novo e clique em **Salvar alterações**.
+- O histórico dos limites é separado e segue o nome: renomear ou apagar a carteira não muda o que já foi gravado.
+- `docker compose down` mantém as carteiras; `docker compose down -v` apaga tudo.
+
+## Limites de VaR
+
+A API Java guarda no PostgreSQL o VaR máximo que você aceita, para a carteira inteira ou para uma classe de ativo. Para criar, alterar e apagar, use a aba **Cadastro** da tela **Limites**, na [interface](#interface), ou a API. Por exemplo, até R$ 1.500 no VaR histórico de 99% em 1 dia:
+
+```powershell
+$limite = @{ scope = "PORTFOLIO"; method = "historical"; confidence = 0.99; horizon_days = 1; amount = 1500 } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/limits -Method Post -ContentType application/json -Body $limite
+```
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/limits` e `GET /api/limits/{id}` | lista todos ou mostra um |
+| `POST /api/limits` | cria |
+| `PUT /api/limits/{id}` | substitui por inteiro |
+| `DELETE /api/limits/{id}` | apaga |
+
+- `scope`: `PORTFOLIO` ou uma classe (`ACAO`, `FII`, `OPCAO`, `CRI`, `CRA`, `DEBENTURE`, `RENDA_FIXA`).
+- `method`, `confidence` e `horizon_days`: os mesmos valores do resultado do VaR. Só pode haver um limite para cada combinação.
+- `warning_pct`: a partir de que parte do limite pedir atenção; 0.8 se não for informado.
+
+Os limites valem para qualquer carteira enviada, salva ou não.
+
+### Alertas de consumo
+
+Cada resposta de `POST /api/portfolio/var` traz o campo `limits`, com um item por limite. `usage` é o VaR dividido pelo limite (0.77 = 77%):
+
+| `status` | Significado |
+|---|---|
+| `OK` | consumo abaixo de `warning_pct` |
+| `WARNING` | chegou a `warning_pct`, mas ainda cabe no limite |
+| `BREACHED` | o VaR passou do limite |
+
+O `status` geral, em `limits.status`, é o pior de todos. Ele também pode ser:
+
+- `NO_LIMITS`: nenhum limite cadastrado;
+- `UNAVAILABLE`: não foi possível comparar, por exemplo com o banco fora do ar. O VaR vem normalmente, mas **os limites não foram verificados**.
+
+O limite de uma classe usa o VaR dela isolada; se a carteira não tem essa classe, o consumo é zero. O alerta só aparece na resposta da API: não há envio de e-mail, e os relatórios em PDF e Excel não o mostram.
+
+### Painel de monitoramento
+
+Na [interface](#interface), dê um nome à carteira e calcule. A aba **Consumo** da tela **Limites** mostra o consumo de cada limite no último cálculo e a evolução do VaR e do limite no último ano.
+
+O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem nome, o resultado aparece, mas não é gravado. O histórico guarda o VaR, o limite da época e o nome, nunca as posições. O mesmo vale para a API, com o campo opcional `portfolio`:
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/portfolio/var` com `portfolio` | calcula e grava; `limits.recorded` diz se gravou |
+| `GET /api/limits/portfolios` | nomes das carteiras com histórico |
+| `GET /api/limits/history?portfolio=NOME` | consumo no último ano |
+
+Só entra no histórico o que você calcula: não há cálculo automático diário. Use sempre o mesmo nome para a mesma carteira.
+
+## Relatórios em PDF e Excel
+
+`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
+
+```powershell
+Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.pdf
+```
+
+```powershell
+Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.xlsx
+```
+
+- O PDF traz um resumo para leitura; o Excel, todos os casos, com uma aba por assunto.
+- Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
+- Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
+
+### Relatórios guardados no S3
+
+A API Java também gera o relatório em segundo plano e o guarda em um bucket do S3, `mre-reports`. O pedido espera em uma fila do SQS, `mre-report-requests`. No seu computador, o S3 e o SQS são simulados pelo LocalStack, sem conta na AWS e sem custo.
+
+| Pedido | O que faz |
+|---|---|
+| `POST /api/reports` | pede e responde na hora (202); o corpo é o mesmo do relatório avulso, mais `format` (`pdf` ou `excel`) e, se quiser, `portfolio` (o nome) |
+| `GET /api/reports` | lista, do mais novo para o mais antigo; `status` é `QUEUED` (na fila), `RUNNING` (gerando), `READY` (pronto) ou `FAILED` (falhou, com o motivo em `error`) |
+| `POST /api/reports/{id}/retry` | tenta de novo um que falhou |
+| `GET /api/reports/{id}/file` | baixa |
+| `DELETE /api/reports/{id}` | apaga, ou cancela um que ainda não ficou pronto |
+
+- **Os relatórios somem quando o LocalStack para ou reinicia**, porque a versão gratuita não grava o S3 em disco. Baixe os que quiser manter.
+- **Falhas:** se uma fonte de dados ou o cálculo estiver fora do ar, há até três tentativas. Depois disso, a mensagem vai para a fila `mre-report-failed` e a tela mostra o motivo. Uma carteira recusada pelo cálculo falha de uma vez. Com a chave da EODHD, cada tentativa pode gastar uma consulta por ticker que falhou.
+- **Um pedido não se perde se o LocalStack reiniciar:** ele fica também no PostgreSQL, com a carteira, até o relatório ficar pronto ou ser descartado. Se a mensagem sumir, é reenviada depois de cerca de 4 minutos.
+- Os relatórios são gerados um de cada vez.
+- Sem o LocalStack, essas rotas respondem 503 antes de calcular. O resto do sistema funciona normalmente.
+- Para usar a AWS de verdade, deixe `S3_ENDPOINT` vazio, informe o bucket em `S3_BUCKET` e a fila em `SQS_QUEUE`, a região em `AWS_REGION` e as credenciais do modo padrão da AWS. Isso não foi testado, pode ter custo e deixa os relatórios fora do seu computador.
+
+## Indicadores de mercado
+
+`GET /api/market/indicators` devolve o último ano de cada indicador, em `indicators`; `missing` lista os que estão fora do ar.
+
+| `name` | Indicador | Fonte |
+|---|---|---|
+| `selic_target` | meta da Selic, em % ao ano | [Banco Central, série 432](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom) |
+| `selic` | Selic efetiva, em % ao ano | [Banco Central, série 1178](https://dadosabertos.bcb.gov.br/dataset/1178-taxa-de-juros---selic-anualizada-base-252) |
+| `ipca_12m` | IPCA acumulado em 12 meses, em % | [IBGE, tabela 1737](https://sidra.ibge.gov.br/tabela/1737) |
+| `usd` | dólar em R$, venda da PTAX | [Banco Central, série 1](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario) |
+| `eur` | euro em R$, venda da PTAX | [Banco Central, boletins de câmbio](https://dadosabertos.bcb.gov.br/dataset/taxas-de-cambio-todos-os-boletins-diarios) |
+
+Os dados do Banco Central são abertos, com licença ODbL. O Ibovespa e o CDI pertencem à B3 e aparecem só como links.
+
+## Cache de dados
+
+Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São cinco grupos: Tesouro, índices (IBGE e BCB), debêntures da CVM, indicadores de mercado e fundos do Ibovespa (CVM). Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
+
+- **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
+- **Conexão recusada pelo Tesouro:** acontece às vezes. O sistema tenta de novo sozinho, até duas vezes, antes de mostrar erro.
+- **Fundos do Ibovespa:** são cerca de 150 MB na primeira vez, com 10 segundos entre os arquivos, como o site pede; leva alguns minutos. Só as cotas dos fundos escolhidos ficam guardadas. Depois, os meses recentes são baixados uma vez por dia. Nenhum cálculo espera por esse download.
+- **Indicadores de mercado:** são buscados de novo depois de uma hora. Com a fonte fora do ar, a tela mostra os últimos guardados, com a data de cada um.
+- **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
+- **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.
