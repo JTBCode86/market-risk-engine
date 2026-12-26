@@ -165,6 +165,8 @@ def main() -> None:
 
     stress = click(view("stress", state), "Calcular stress", "stress")
     assert len(stress.dataframe[0].value) == 4
+    # carteira de tickers DEMO: o beta usa o mercado ficticio, sem baixar nada
+    assert any("mercado fictício" in c.value for c in stress.caption)
     backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
     assert len(backtest.metric) == 3
 

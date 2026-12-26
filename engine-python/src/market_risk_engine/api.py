@@ -25,6 +25,7 @@ from market_risk_engine.market_data import (
     PriceSourceError,
 )
 from market_risk_engine.market_history import MarketSources
+from market_risk_engine.market_index import MarketIndexProvider
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError, Position
 from market_risk_engine.preload import background_preload
 from market_risk_engine.report_content import RiskReport, compute_report
@@ -91,6 +92,10 @@ def get_cvm_provider() -> CvmPriceProvider:
     return CvmPriceProvider(default_cache_dir())
 
 
+def get_market_index_provider() -> MarketIndexProvider:
+    return MarketIndexProvider(default_cache_dir())
+
+
 def get_indicator_provider() -> IndicatorProvider:
     return IndicatorProvider(default_cache_dir())
 
@@ -126,12 +131,13 @@ def get_sources(
     curves: Annotated[TreasuryCurveProvider, Depends(get_curve_provider)],
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
     cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
+    market_index: Annotated[MarketIndexProvider, Depends(get_market_index_provider)],
 ) -> MarketSources:
     try:
         csv = CsvPriceProvider(StringIO(payload.prices_csv)) if payload.prices_csv else None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return MarketSources(PriceRouter(csv, online), curves, indexes, cvm)
+    return MarketSources(PriceRouter(csv, online), curves, indexes, cvm, market_index)
 
 
 @app.post("/portfolio/var")

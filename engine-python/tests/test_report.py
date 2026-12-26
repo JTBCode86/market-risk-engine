@@ -207,3 +207,24 @@ def test_many_positions_and_long_names_fit(market):
 )
 def test_brazilian_format(value, kind, expected):
     assert format_cell(value, kind) == expected
+
+
+def test_stress_by_beta_enters_the_report_when_there_is_an_index(market):
+    # DEMO nao depende do indice baixado
+    rows = "ACAO,DEMO3,10,40,,,,,,\nACAO,DEMO4,10,40,,,,,,\n"
+    stress = _post("stress", rows).json()
+    book = _excel(rows)
+    assert [r[2] for r in _rows(book, "Stress")] == pytest.approx(
+        [s["with_beta"]["pnl"] for s in stress["scenarios"]]
+    )
+    assert [r[:4] for r in _rows(book, "Betas")] == [
+        [b["ticker"], pytest.approx(b["beta"]), pytest.approx(b["correlation"]), "Fictício"]
+        for b in stress["betas"]
+    ]
+    assert "Beta das ações" in _pdf(rows)
+
+
+def test_report_says_why_the_beta_is_missing(market):
+    market()
+    assert "Betas" not in _excel(EVERYTHING).sheetnames
+    assert "Resultado pelo beta indisponível" in _pdf(EVERYTHING)

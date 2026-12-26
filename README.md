@@ -212,6 +212,18 @@ Limites:
 | `credit_crisis` | -10% | -10% | +1 p.p. | +1 p.p. | +4 p.p. | +25% |
 | `rally` | +20% | +10% | -2,5 p.p. | -1,5 p.p. | -0,5 p.p. | -25% |
 
+### Stress pelo beta
+
+Nos cenários, todas as ações se movem igual. Cada cenário traz também `with_beta`, em que o choque de ações é multiplicado pelo beta de cada uma: com beta 1,5, uma queda de 30% vira 45%. O beta compara as variações diárias da ação e do mercado no último ano, com pelo menos 101 datas em comum. A lista `betas` mostra o beta, a correlação e o período de cada ação.
+
+- **Mercado:** a mediana diária das cotas dos fundos que copiam o Ibovespa, publicadas pela [CVM](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario) (dados abertos, licença ODbL). De janeiro a setembro de 2019, período em que o Banco Central ainda publicava o índice, a correlação entre os dois foi de 0,998.
+- **Tickers `DEMO`:** seguem um mercado fictício, sem usar os fundos.
+- **Opções:** seguem o beta da ação base. FIIs mantêm o choque próprio.
+- **Índice ainda não baixado:** `beta_problem` diz o motivo, e o resto do resultado sai normalmente.
+- **Limites:** o beta olha para o passado e pode mudar em uma crise. Um dia extremo pesa muito nele: em 26/10/2026, o índice dos fundos caiu 13,9%. Com correlação perto de zero, diz pouco. Em BDRs e ETFs de fora do Brasil, é pouco confiável.
+
+### Piores dias e cenários próprios
+
 A lista `worst_days` aplica à carteira de hoje os cinco piores dias do último ano, sem o spread de crédito.
 
 Para acrescentar cenários, envie `scenarios_csv` no mesmo corpo, com valores em decimal (`-0.4` é uma queda de 40%). As colunas que faltarem valem zero:
@@ -225,7 +237,7 @@ Limites:
 
 - Os cenários não têm probabilidade: mostram o tamanho da perda, não a chance de ela acontecer.
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
-- Todas as ações se movem igual, e a curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
+- No resultado principal, todas as ações se movem igual. A curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
 
 ## Carteiras salvas
 
@@ -348,10 +360,11 @@ Os dados do Banco Central são abertos, com licença ODbL. O Ibovespa e o CDI pe
 
 ## Cache de dados
 
-Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São quatro grupos: Tesouro, índices (IBGE e BCB), CVM e indicadores de mercado. Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
+Com o `docker compose`, o serviço de cálculo baixa os dados públicos ao iniciar e de novo quando vencem, sem esperar um pedido. São cinco grupos: Tesouro, índices (IBGE e BCB), debêntures da CVM, indicadores de mercado e fundos do Ibovespa (CVM). Um cálculo pedido durante o download espera ele terminar; na primeira vez, isso pode levar cerca de 1 minuto.
 
 - **Fonte fora do ar:** o cálculo usa os dados guardados, e uma nova tentativa acontece depois de 5 minutos. As curvas guardadas valem por até 10 dias, e a data final do resultado mostra até quando vão os dados.
 - **Conexão recusada pelo Tesouro:** acontece às vezes. O sistema tenta de novo sozinho, até duas vezes, antes de mostrar erro.
+- **Fundos do Ibovespa:** são cerca de 150 MB na primeira vez, com 10 segundos entre os arquivos, como o site pede; leva alguns minutos. Só as cotas dos fundos escolhidos ficam guardadas. Depois, os meses recentes são baixados uma vez por dia. Nenhum cálculo espera por esse download.
 - **Indicadores de mercado:** são buscados de novo depois de uma hora. Com a fonte fora do ar, a tela mostra os últimos guardados, com a data de cada um.
 - **EODHD:** os preços só são baixados quando você pede um cálculo, para não gastar as suas consultas.
 - **Sem o Docker:** a pré-carga vem desligada. Para ligar, defina `MRE_PRELOAD=1`.

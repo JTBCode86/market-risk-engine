@@ -46,6 +46,7 @@ SCENARIOS = {
     "vol_up": "Volatilidade sobe 25%",
     "vol_down": "Volatilidade cai 25%",
 }
+BETA_MARKETS = {"funds": "Fundos do Ibovespa", "demo": "Fictício"}
 DISCLAIMER = "Uso educacional. Não é recomendação de investimento."
 
 
@@ -358,6 +359,9 @@ def _backtest(backtest: BacktestReport | str) -> list[Table]:
 
 def _stress(stress: StressReport) -> list[Table]:
     classes = [c.asset_class for c in stress.scenarios[0].by_class]
+    # a coluna so aparece quando ha o que mostrar
+    with_beta = [Column("Pelo beta (R$)", "money")] if stress.betas else []
+    beta_note = f" Resultado pelo beta indisponível: {stress.beta_problem}."
     by_class = [Column(f"{CLASSES[c]} (R$)", "money", detail=True) for c in classes]
     return [
         Table(
@@ -366,19 +370,21 @@ def _stress(stress: StressReport) -> list[Table]:
             [
                 Column("Cenário"),
                 Column("Resultado (R$)", "money"),
+                *with_beta,
                 Column("% da exposição", "percent"),
                 Column("Ações", "percent"),
                 Column("FIIs", "percent"),
                 Column("Juros prefix. (p.p.)", "points"),
                 Column("Juros reais (p.p.)", "points"),
                 Column("Spread (p.p.)", "points"),
-                Column("Volatilidade", "percent"),
+                Column("Volat.", "percent"),
                 *by_class,
             ],
             [
                 (
                     _scenario(s.scenario.name),
                     s.pnl,
+                    *([s.with_beta.pnl] if s.with_beta else []),
                     s.pct,
                     s.scenario.stocks,
                     s.scenario.funds,
@@ -393,8 +399,30 @@ def _stress(stress: StressReport) -> list[Table]:
             note=(
                 "Resultado negativo é perda. Os cenários não têm probabilidade, e os choques de "
                 "ações, FIIs, spread e volatilidade são hipóteses."
+                + (beta_note if stress.beta_problem else "")
             ),
             chart=(0, 1),
+        ),
+        Table(
+            "Betas",
+            "Beta das ações",
+            [
+                Column("Ação"),
+                Column("Beta", "number"),
+                Column("Correlação", "number"),
+                Column("Mercado"),
+                Column("De", "date"),
+                Column("Até", "date"),
+            ],
+            [
+                (b.ticker, b.beta, b.correlation, BETA_MARKETS[b.market], b.start, b.end)
+                for b in stress.betas
+            ],
+            note=(
+                "O beta diz quanto a ação se moveu, em média, para cada 1% do mercado. No resultado "
+                "pelo beta, ele multiplica o choque de ações. Com correlação perto de zero, o beta "
+                "diz pouco. Fundos que copiam o Ibovespa: dados abertos da CVM, licença ODbL."
+            ),
         ),
         Table(
             "Piores dias",

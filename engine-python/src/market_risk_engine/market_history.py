@@ -24,6 +24,7 @@ from market_risk_engine.fixed_income import instrument_from_position, relative_c
 from market_risk_engine.greeks import MarkedOption, OptionItem, mark_option
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.market_data import PriceProvider
+from market_risk_engine.market_index import MarketIndexProvider
 from market_risk_engine.option_var import option_returns
 from market_risk_engine.portfolio import CREDIT_TYPES, AssetType, Portfolio
 from market_risk_engine.portfolio_var import exposure_key
@@ -42,6 +43,7 @@ class MarketSources:
     curves: TreasuryCurveProvider
     indexes: IndexProvider
     cvm: CvmPriceProvider
+    market_index: MarketIndexProvider
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,8 @@ class MarketHistory:
     """Um por posicao; `options` tem um por contrato."""
     option_rates: pd.DataFrame = field(default_factory=pd.DataFrame)
     """Juro de cada opcao em cada dia."""
+    prices: pd.DataFrame = field(default_factory=pd.DataFrame)
+    """Precos de acoes e FIIs nas datas usadas, inclusive a que antecede o primeiro retorno."""
 
     def changes(self, horizon_days: int | None) -> pd.DataFrame:
         """Variacao de todas as posicoes; ver `option_returns` para o sentido do prazo."""
@@ -103,7 +107,7 @@ def load_history(
         _check_prices(prices)
         prices = clean_prices(prices, min_obs=MIN_PRICES)
     if not (instruments or credit_positions or option_positions):
-        return MarketHistory(compute_returns(prices, "simple"))
+        return MarketHistory(compute_returns(prices, "simple"), prices=prices)
 
     history = {pd.Timestamp(c.ref_date): c for c in sources.curves.get_history(start, end)}
     dates = [d for d in history if not tickers or d in prices.index]
@@ -123,7 +127,8 @@ def load_history(
         {key: [change(s) for s in shocked] for key, change in rate_changes.items()}, index=index
     )
     if tickers:
-        linear = compute_returns(prices.loc[dates], "simple")
+        prices = prices.loc[dates]
+        linear = compute_returns(prices, "simple")
         returns = linear.join(returns, how="inner")
     options, option_items = {}, []
     for position in option_positions:
@@ -136,7 +141,7 @@ def load_history(
         index=index,
     )
     return MarketHistory(
-        returns, base, rate_changes, credit, options, option_items, option_rates
+        returns, base, rate_changes, credit, options, option_items, option_rates, prices
     )
 
 

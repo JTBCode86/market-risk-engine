@@ -85,21 +85,31 @@ class DemoPriceProvider:
     _ORIGIN = date(2020, 1, 1)
 
     def get_prices(self, tickers: list[str], start: date, end: date) -> pd.DataFrame:
+        # parte do movimento e comum a todos, como em um mercado de verdade
+        market = self._market(end)
+        prices = {}
+        for ticker in tickers:
+            rng = np.random.default_rng(zlib.crc32(ticker.encode()))
+            initial, volatility = rng.uniform(15, 90), rng.uniform(0.006, 0.018)
+            # cada ticker acompanha o mercado com uma forca propria; em outro sorteio, para nao
+            # mudar os demais numeros; o 24 deixa DEMO3 acima do mercado e DEMO4 abaixo
+            beta = np.random.default_rng([zlib.crc32(ticker.encode()), 24]).uniform(0.5, 1.6)
+            steps = beta * market + rng.normal(0, volatility, len(market))
+            prices[ticker] = initial * np.exp(np.cumsum(steps))
+        return pd.DataFrame(prices).loc[pd.Timestamp(start) :]
+
+    def market_levels(self, start: date, end: date) -> pd.Series:
+        """O mercado ficticio que os tickers DEMO acompanham."""
+        return np.exp(self._market(end).cumsum()).loc[pd.Timestamp(start) :]
+
+    def _market(self, end: date) -> pd.Series:
         days = [
             d
             for d in pd.bdate_range(self._ORIGIN, end)
             if business_days(d.date(), d.date() + timedelta(days=1))
         ]
-        # parte do movimento e comum a todos, como em um mercado de verdade
-        market = np.random.default_rng(0).normal(0, 0.009, len(days))
-        prices = {}
-        for ticker in tickers:
-            rng = np.random.default_rng(zlib.crc32(ticker.encode()))
-            initial, volatility = rng.uniform(15, 90), rng.uniform(0.006, 0.018)
-            steps = market + rng.normal(0, volatility, len(days))
-            prices[ticker] = initial * np.exp(np.cumsum(steps))
-        frame = pd.DataFrame(prices, index=pd.DatetimeIndex(days))
-        return frame.loc[pd.Timestamp(start) :]
+        steps = np.random.default_rng(0).normal(0, 0.009, len(days))
+        return pd.Series(steps, index=pd.DatetimeIndex(days))
 
 
 class CsvPriceProvider:

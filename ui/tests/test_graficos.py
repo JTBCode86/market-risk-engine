@@ -2,7 +2,7 @@ import pytest
 from conftest import run
 
 from daily_charts import BEYOND, WITHIN, daily_chart, daily_table, histogram, histogram_table
-from stress_report import scenario_table, shocks_view
+from stress_report import beta_note, beta_view, scenario_table, shocks_view, stock_betas
 
 PORTFOLIO = {"payload": {"csv": "x"}, "summary": {}}
 DAILY = [
@@ -18,6 +18,10 @@ STRESS = {
             },
             "pnl": -1500.0, "pct": -0.15,
             "by_class": [{"asset_class": "ACAO", "pnl": -1500.0}],
+            "with_beta": {
+                "pnl": -2250.0, "pct": -0.225,
+                "by_class": [{"asset_class": "ACAO", "pnl": -2250.0}],
+            },
         }
         for name in ("market_crisis", "minha crise")
     ],
@@ -25,6 +29,11 @@ STRESS = {
         {"day": "2026-10-26", "pnl": -90.0, "pct": -0.009,
          "by_class": [{"asset_class": "ACAO", "pnl": -90.0}]},
     ],
+    "betas": [
+        {"ticker": "DEMO3", "beta": 1.5, "correlation": 0.82, "market": "demo",
+         "start": "2025-12-26", "end": "2026-12-23"},
+    ],
+    "beta_problem": None,
 }  # fmt: skip
 
 
@@ -120,6 +129,36 @@ def test_calculates_only_when_asked(api, page, operation, answer):
     assert app.session_state[operation] == answer
     app.run()
     assert len(api.calls) == 2
+
+
+def test_beta_is_compared_with_the_usual_result():
+    assert beta_view(STRESS["scenarios"]).data.iloc[0].tolist() == [
+        "Crise de mercado", -1500, -2250, -750,
+    ]  # fmt: skip
+    table = stock_betas(STRESS["betas"] + [STRESS["betas"][0] | {"beta": 4.0}], -0.3)
+    assert table.data["Com o mercado em -30,0%"].tolist() == pytest.approx([-0.45, -1])
+    assert "-45,0%" in table.to_html()
+
+
+def test_beta_note_names_the_sources_in_use():
+    demo = STRESS["betas"][0]
+    assert "CVM" not in beta_note([demo]) and "fictício" in beta_note([demo])
+    real = beta_note([demo | {"market": "funds"}])
+    assert "CVM" in real and "ODbL" in real and "fictício" not in real
+    assert "26/12/2025 a 23/12/2026" in real
+
+
+def test_stress_page_shows_the_betas_or_why_they_are_missing():
+    app = run("views/stress.py", portfolio_file=PORTFOLIO, stress=STRESS)
+    title = "E se cada ação cair do seu jeito?"
+    assert title in [s.value for s in app.subheader]
+    missing = STRESS | {"betas": [], "beta_problem": "indice ainda nao baixado"}
+    app = run("views/stress.py", portfolio_file=PORTFOLIO, stress=missing)
+    assert "indice ainda nao baixado" in app.info[0].value
+    # sem acoes na carteira, a parte do beta nem aparece
+    none = missing | {"beta_problem": None}
+    app = run("views/stress.py", portfolio_file=PORTFOLIO, stress=none)
+    assert not app.exception and title not in [s.value for s in app.subheader]
 
 
 def test_stress_page_without_losses():
