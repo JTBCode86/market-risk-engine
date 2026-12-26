@@ -6,6 +6,7 @@ internet, e uma fonte fora do ar nao reprova.
 """
 
 import os
+import time
 
 from calculation import EXAMPLE, excel_example
 from client import ApiError, api, download
@@ -100,19 +101,36 @@ def check_comparison(app: AppTest) -> None:
 
 
 def check_reports(state: dict) -> None:
-    """Gera, baixa e apaga pela tela; o arquivo passa pelo S3 do LocalStack."""
+    """Pede, baixa e apaga pela tela; passa pela fila SQS e pelo S3 do LocalStack."""
     app = view("relatorios", state)
     for format_, start in (("pdf", b"%PDF"), ("excel", b"PK")):
         app.segmented_control[0].set_value(format_).run()
         app = click(app, "Gerar relatório", "relatorios")
-        report = api("GET", "reports")[0]
+        report = wait_for_report("READY")
         assert (report["portfolio"], report["format"]) == (NAME, format_)
         content = download(f"reports/{report['id']}/file")
         assert content.startswith(start) and len(content) == report["size"]
+    app.run()
     assert len(app.download_button) == 2
     for _ in range(2):
         app = click(app, "Sim, apagar", "relatorios")
     assert api("GET", "reports") == []
+
+    # uma carteira recusada pelo calculo falha de uma vez, com o motivo
+    api("POST", "reports", json={"csv": "a,b\n1,2\n", "format": "pdf"})
+    assert "faltam colunas" in wait_for_report("FAILED")["error"]
+    click(view("relatorios", state), "Descartar", "relatorios")
+    assert api("GET", "reports") == []
+
+
+def wait_for_report(status: str) -> dict:
+    """O relatorio mais novo, quando chegar a esta situacao."""
+    for _ in range(90):
+        report = api("GET", "reports")[0]
+        if report["status"] == status:
+            return report
+        time.sleep(1)
+    raise AssertionError(f"relatorio nao ficou {status}: {report}")
 
 
 def main() -> None:

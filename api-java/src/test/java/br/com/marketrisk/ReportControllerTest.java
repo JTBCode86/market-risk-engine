@@ -1,9 +1,11 @@
 package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -14,80 +16,107 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import br.com.marketrisk.report.ReportStore;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.springframework.http.converter.ByteArrayHttpMessageConverter;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import software.amazon.awssdk.core.ResponseBytes;
-import software.amazon.awssdk.core.exception.SdkClientException;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
-import software.amazon.awssdk.services.s3.model.HeadBucketResponse;
-import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
-import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectResponse;
-import software.amazon.awssdk.services.s3.model.S3Object;
 
-/** Usa um S3 em memoria; o de verdade (LocalStack) entra na verificacao das imagens. */
+@SpringBootTest
+@AutoConfigureMockMvc
 class ReportControllerTest {
 
+    private static final String URL = "/api/reports";
     private static final byte[] FILE = {'%', 'P', 'D', 'F', 0, (byte) 0xff, (byte) 0x80};
 
-    private final EngineClient engine = mock(EngineClient.class);
-    private final MemoryS3 s3 = new MemoryS3();
+    @TestConfiguration
+    static class Aws {
+
+        @Bean
+        @Primary
+        MemoryS3 memoryS3() {
+            return new MemoryS3();
+        }
+
+        @Bean
+        @Primary
+        MemorySqs memorySqs() {
+            return new MemorySqs();
+        }
+    }
+
+    @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private ReportWorker worker;
+
+    @Autowired
+    private MemoryS3 s3;
+
+    @Autowired
+    private MemorySqs sqs;
+
+    @MockBean
+    private EngineClient engine;
 
     @BeforeEach
     void start() {
+        jdbc.sql("delete from report_request").update();
+        s3.files.clear();
+        s3.down = false;
+        sqs.waiting.clear();
+        sqs.hidden.clear();
+        sqs.delays.clear();
+        sqs.down = false;
         when(engine.postSlow(any(), any())).thenReturn(ResponseEntity.ok(FILE));
-        mvc = MockMvcBuilders
-                .standaloneSetup(new ReportController(engine, new ReportStore(s3, "mre-reports")))
-                .setMessageConverters(new ByteArrayHttpMessageConverter(),
-                        new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json().build()))
-                .build();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"pdf", "excel"})
-    void storesListsDownloadsAndDeletes(String format) throws Exception {
-        String created = create(format, "Ações 1/2 + 50%")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.portfolio").value("Ações 1/2 + 50%"))
-                .andExpect(jsonPath("$.key").doesNotExist())
-                .andReturn().getResponse().getContentAsString();
-        verify(engine).postSlow("/portfolio/report/" + format, Map.of("csv", "x"));
-        String url = "/api/reports/" + JsonPath.<String>read(created, "$.id");
+    void queuesGeneratesDownloadsAndDeletes(String format) throws Exception {
+        String url = URL + "/" + create(format, "Ações 1/2 + 50%");
+        verify(engine, never()).postSlow(any(), any());
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("QUEUED"))
+                .andExpect(jsonPath("$[0].size").isEmpty());
+        mvc.perform(get(url + "/file")).andExpect(status().isNotFound());
 
-        mvc.perform(get("/api/reports"))
+        worker.poll();
+        verify(engine).postSlow("/portfolio/report/" + format, Map.of("csv", "x"));
+        assertThat(sqs.waiting).isEmpty();
+        assertThat(sqs.hidden).isEmpty();
+        assertThat(requests()).isZero();
+        mvc.perform(get(URL))
                 .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("READY"))
                 .andExpect(jsonPath("$[0].portfolio").value("Ações 1/2 + 50%"))
                 .andExpect(jsonPath("$[0].format").value(format))
                 .andExpect(jsonPath("$[0].size").value(FILE.length))
-                .andExpect(jsonPath("$[0].created_at").exists());
+                .andExpect(jsonPath("$[0].created_at").exists())
+                .andExpect(jsonPath("$[0].key").doesNotExist());
         mvc.perform(get(url + "/file"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.startsWith("attachment;")))
+                .andExpect(header().string("Content-Disposition", startsWith("attachment;")))
                 .andExpect(content().bytes(FILE));
 
         mvc.perform(delete(url)).andExpect(status().isNoContent());
@@ -97,134 +126,188 @@ class ReportControllerTest {
     }
 
     @Test
+    void aMessageDeliveredTwiceGeneratesOnce() throws Exception {
+        String id = create("pdf", "x");
+        sqs.waiting.add(id);
+        worker.poll();
+        worker.poll();
+        verify(engine, times(1)).postSlow(any(), any());
+        assertThat(s3.files).hasSize(1);
+        assertThat(sqs.hidden).isEmpty();
+    }
+
+    @Test
+    void aPassingFailureIsTriedAgain() throws Exception {
+        when(engine.postSlow(any(), any()))
+                .thenReturn(EngineClient.error(HttpStatus.BAD_GATEWAY, "sem precos"))
+                .thenReturn(ResponseEntity.ok(FILE));
+        create("pdf", "x");
+        worker.poll();
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("QUEUED"))
+                .andExpect(jsonPath("$[0].error").value("sem precos"));
+        assertThat(sqs.delays).containsExactly(10);
+        worker.poll();
+        mvc.perform(get(URL)).andExpect(jsonPath("$[0].status").value("READY"));
+    }
+
+    @Test
+    void afterThreeFailuresItStopsUntilAsked() throws Exception {
+        when(engine.postSlow(any(), any()))
+                .thenReturn(EngineClient.error(HttpStatus.BAD_GATEWAY, "sem precos"));
+        String id = create("pdf", "x");
+        for (int i = 0; i < 3; i++) {
+            worker.poll();
+        }
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[0].error").value("sem precos"));
+        // sem espera: na AWS, a quarta entrega vai para a fila de falhas
+        assertThat(sqs.delays).containsExactly(10, 20, 0);
+        worker.poll();
+        verify(engine, times(3)).postSlow(any(), any());
+
+        when(engine.postSlow(any(), any())).thenReturn(ResponseEntity.ok(FILE));
+        mvc.perform(post(URL + "/" + id + "/retry"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.error").isEmpty());
+        mvc.perform(post(URL + "/" + id + "/retry")).andExpect(status().isConflict());
+        worker.poll();
+        mvc.perform(get(URL)).andExpect(jsonPath("$[0].status").value("READY"));
+        mvc.perform(post(URL + "/" + id + "/retry")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aBadPortfolioIsNotTriedAgain() throws Exception {
+        when(engine.postSlow(any(), any())).thenReturn(ResponseEntity.unprocessableEntity()
+                .body("{\"detail\":[\"linha 2\",{\"msg\":\"campo\"}]}".getBytes()));
+        create("pdf", "x");
+        worker.poll();
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[0].error").value("linha 2\ncampo"));
+        assertThat(sqs.waiting).isEmpty();
+        assertThat(sqs.hidden).isEmpty();
+    }
+
+    @Test
+    void aFailureToStoreIsTriedAgain() throws Exception {
+        create("pdf", "x");
+        s3.down = true;
+        worker.poll();
+        s3.down = false;
+        mvc.perform(get(URL)).andExpect(
+                jsonPath("$[0].error").value("armazenamento de relatorios indisponivel"));
+        worker.poll();
+        assertThat(s3.files).hasSize(1);
+    }
+
+    @Test
+    void aReportCanBeCancelled() throws Exception {
+        String waiting = create("pdf", "x");
+        mvc.perform(delete(URL + "/" + waiting)).andExpect(status().isNoContent());
+        worker.poll();
+        verify(engine, never()).postSlow(any(), any());
+        assertThat(sqs.hidden).isEmpty();
+
+        // durante o calculo
+        when(engine.postSlow(any(), any())).thenAnswer(call -> {
+            jdbc.sql("delete from report_request").update();
+            return ResponseEntity.ok(FILE);
+        });
+        create("pdf", "x");
+        worker.poll();
+        assertThat(s3.files).isEmpty();
+        assertThat(sqs.hidden).isEmpty();
+    }
+
+    @Test
+    void aLostMessageIsSentAgain() throws Exception {
+        String id = create("pdf", "x");
+        sqs.waiting.clear();
+        Instant later = Instant.now().plus(ReportWorker.STUCK_AFTER).plus(Duration.ofSeconds(5));
+        worker.recover(Instant.now());
+        assertThat(sqs.waiting).isEmpty();
+        worker.recover(later);
+        assertThat(sqs.waiting).containsExactly(id);
+        // tres tentativas interrompidas no meio, como em uma queda da API
+        jdbc.sql("update report_request set status = 'RUNNING', attempts = 3").update();
+        worker.recover(later);
+        assertThat(sqs.waiting).hasSize(1);
+        mvc.perform(get(URL)).andExpect(jsonPath("$[0].status").value("FAILED"));
+    }
+
+    @Test
     void listsTheNewestFirstAndIgnoresOtherFiles() throws Exception {
         s3.files.put("reports/20260101000000-aaaaaaaa/velho.pdf", FILE);
         s3.files.put("reports/20260201000000-aaaaaaaa/novo.xlsx", FILE);
         s3.files.put("reports/outro.txt", FILE);
-        mvc.perform(get("/api/reports"))
-                .andExpect(jsonPath("$[*].portfolio", org.hamcrest.Matchers.contains("novo", "velho")));
+        create("pdf", "pedido");
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[*].portfolio", contains("pedido", "novo", "velho")));
     }
 
     @Test
     void keepsTheOrderOfReportsFromTheSameSecond() throws Exception {
-        for (int i = 0; i < 8; i++) {
-            create("pdf", "r" + i).andExpect(status().isCreated());
+        for (int i = 0; i < 5; i++) {
+            create("pdf", "r" + i);
+            worker.poll();
             Thread.sleep(2);
         }
-        mvc.perform(get("/api/reports"))
-                .andExpect(jsonPath("$[*].portfolio", org.hamcrest.Matchers.contains(
-                        "r7", "r6", "r5", "r4", "r3", "r2", "r1", "r0")));
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[*].portfolio", contains("r4", "r3", "r2", "r1", "r0")));
     }
 
     @Test
     void anUnnamedPortfolioIsStored() throws Exception {
-        create("pdf", " ").andExpect(jsonPath("$.portfolio").value("Sem nome"));
+        send("pdf", " ").andExpect(jsonPath("$.portfolio").value("Sem nome"));
     }
 
     @Test
-    void rejectsBadRequestsBeforeCalculating() throws Exception {
-        create("word", "x").andExpect(status().isUnprocessableEntity());
-        create("pdf", "a".repeat(61)).andExpect(status().isUnprocessableEntity());
-        verify(engine, never()).postSlow(any(), any());
+    void rejectsBadRequests() throws Exception {
+        send("word", "x").andExpect(status().isUnprocessableEntity());
+        send("pdf", "a".repeat(61)).andExpect(status().isUnprocessableEntity());
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"format\":\"pdf\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(requests()).isZero();
     }
 
     @Test
-    void forwardsTheEngineErrorAndStoresNothing() throws Exception {
-        when(engine.postSlow(any(), any()))
-                .thenReturn(EngineClient.error(HttpStatus.BAD_GATEWAY, "sem precos"));
-        create("pdf", "x")
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.detail").value("sem precos"));
-        assertThat(s3.files).isEmpty();
-    }
-
-    @Test
-    void withoutStorageNothingIsCalculated() throws Exception {
+    void withoutStorageOrQueueNothingIsRequested() throws Exception {
         s3.down = true;
-        create("pdf", "x")
+        send("pdf", "x")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value("armazenamento de relatorios indisponivel"));
-        verify(engine, never()).postSlow(any(), any());
-        mvc.perform(get("/api/reports")).andExpect(status().isServiceUnavailable());
+        mvc.perform(get(URL)).andExpect(status().isServiceUnavailable());
+        s3.down = false;
+        sqs.down = true;
+        send("pdf", "x").andExpect(status().isServiceUnavailable());
+        assertThat(requests()).isZero();
     }
 
     @Test
     void anIdCannotReachOtherFiles() throws Exception {
         s3.files.put("reports/20260101000000-aaaaaaaa/a.pdf", FILE);
-        mvc.perform(get("/api/reports/2026/file")).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/reports/20260101000000")).andExpect(status().isNotFound());
+        mvc.perform(get(URL + "/2026/file")).andExpect(status().isNotFound());
+        mvc.perform(delete(URL + "/20260101000000")).andExpect(status().isNotFound());
         assertThat(s3.files).hasSize(1);
     }
 
-    private ResultActions create(String format, String portfolio) throws Exception {
-        return mvc.perform(post("/api/reports")
+    private long requests() {
+        return jdbc.sql("select count(*) from report_request").query(Long.class).single();
+    }
+
+    private String create(String format, String portfolio) throws Exception {
+        return JsonPath.read(send(format, portfolio)
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private ResultActions send(String format, String portfolio) throws Exception {
+        return mvc.perform(post(URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"csv\":\"x\",\"format\":\"%s\",\"portfolio\":\"%s\"}"
                         .formatted(format, portfolio)));
-    }
-
-    private static class MemoryS3 implements S3Client {
-
-        final Map<String, byte[]> files = new TreeMap<>();
-        boolean down;
-
-        private void check() {
-            if (down) {
-                throw SdkClientException.create("fora do ar");
-            }
-        }
-
-        @Override
-        public HeadBucketResponse headBucket(HeadBucketRequest request) {
-            check();
-            return HeadBucketResponse.builder().build();
-        }
-
-        @Override
-        public PutObjectResponse putObject(PutObjectRequest request, RequestBody body) {
-            check();
-            try (var stream = body.contentStreamProvider().newStream()) {
-                files.put(request.key(), stream.readAllBytes());
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-            return PutObjectResponse.builder().build();
-        }
-
-        @Override
-        public ListObjectsV2Response listObjectsV2(ListObjectsV2Request request) {
-            check();
-            return ListObjectsV2Response.builder().isTruncated(false)
-                    .contents(files.entrySet().stream()
-                            .filter(file -> file.getKey().startsWith(request.prefix()))
-                            .map(file -> S3Object.builder().key(file.getKey())
-                                    .size((long) file.getValue().length)
-                                    .lastModified(Instant.EPOCH).build())
-                            .toList())
-                    .build();
-        }
-
-        @Override
-        public ResponseBytes<GetObjectResponse> getObjectAsBytes(GetObjectRequest request) {
-            check();
-            return ResponseBytes.fromByteArray(
-                    GetObjectResponse.builder().build(), files.get(request.key()));
-        }
-
-        @Override
-        public DeleteObjectResponse deleteObject(DeleteObjectRequest request) {
-            check();
-            files.remove(request.key());
-            return DeleteObjectResponse.builder().build();
-        }
-
-        @Override
-        public String serviceName() {
-            return "s3";
-        }
-
-        @Override
-        public void close() {
-        }
     }
 }

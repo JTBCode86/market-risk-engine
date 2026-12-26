@@ -1,4 +1,4 @@
-"""Relatorios em PDF e Excel, guardados no S3 pela API Java."""
+"""Relatorios em PDF e Excel: a API Java gera um por vez, em segundo plano, e guarda no S3."""
 
 from functools import partial
 
@@ -14,6 +14,7 @@ FORMATS = {"pdf": "PDF", "excel": "Excel"}
 ICONS = {"pdf": ":material/picture_as_pdf:", "excel": ":material/table_view:"}
 EXTENSIONS = {"pdf": "pdf", "excel": "xlsx"}
 UNAVAILABLE = 503
+WAITING = ("QUEUED", "RUNNING")
 
 
 def show_generate() -> None:
@@ -29,13 +30,64 @@ def show_generate() -> None:
         if not st.button("Gerar relatório", type="primary", icon=":material/note_add:"):
             return
     payload = current["payload"] | {"portfolio": current["name"], "format": format_}
-    with st.spinner("Gerando. A primeira vez do dia pode levar mais de um minuto."):
-        try:
-            api("POST", "reports", timeout=150, json=payload)
-        except ApiError as e:
-            st.error(str(e))
-            return
-    done("Relatório pronto. Ele é o primeiro da lista.")
+    try:
+        api("POST", "reports", json=payload)
+    except ApiError as e:
+        st.error(str(e))
+        return
+    done("Relatório pedido. Você pode sair desta tela enquanto ele é gerado.")
+
+
+@st.fragment(run_every="3s")
+def show_waiting(shown: list[str]) -> None:
+    """Os que estao a caminho, atualizados sozinhos; quando um termina, a tela toda recarrega."""
+    try:
+        reports = {report["id"]: report for report in api("GET", "reports")}
+    except ApiError as e:
+        st.warning(f"Não foi possível atualizar a situação. {e}")
+        return
+    waiting = [report for report in reports.values() if report["status"] in WAITING]
+    if [report["id"] for report in waiting] != shown:
+        if any(reports.get(id_, {}).get("status") == "READY" for id_ in shown):
+            st.session_state["report_message"] = "Relatório pronto."
+        st.rerun()
+    st.subheader("Em andamento")
+    for report in waiting:
+        with st.container(border=True):
+            text, remove = st.columns([5, 1], vertical_alignment="center")
+            show_title(text, report)
+            if report["error"]:
+                text.caption("A última tentativa falhou, e outra será feita em alguns segundos:")
+                text.text(report["error"])
+            elif report["status"] == "RUNNING":
+                text.caption(
+                    ":material/hourglass_top: Gerando. A primeira vez do dia pode levar mais de um "
+                    "minuto."
+                )
+            else:
+                text.caption(":material/schedule: Na fila")
+            if remove.button("Cancelar", key=f"cancel-{report['id']}", width="stretch"):
+                change("DELETE", f"reports/{report['id']}", "Pedido cancelado.")
+
+
+def show_failed(reports: list[dict]) -> None:
+    st.subheader("Não gerados")
+    for report in reports:
+        with st.container(border=True):
+            text, retry, remove = st.columns([4, 1, 1], vertical_alignment="center")
+            show_title(text, report)
+            text.caption(":material/error: Motivo:")
+            text.text(report["error"])
+            if retry.button("Repetir", key=f"retry-{report['id']}", width="stretch"):
+                change("POST", f"reports/{report['id']}/retry", "Relatório pedido de novo.")
+            if remove.button("Descartar", key=f"discard-{report['id']}", width="stretch"):
+                change("DELETE", f"reports/{report['id']}", "Pedido descartado.")
+
+
+def show_title(column, report: dict) -> None:
+    column.markdown(f":violet[{ICONS[report['format']]}] {FORMATS[report['format']]}")
+    # sem markdown: o nome e livre
+    column.text(report["portfolio"])
 
 
 def show_reports(reports: list[dict]) -> None:
@@ -55,9 +107,7 @@ def show_report(report: dict) -> None:
     created = pd.Timestamp(report["created_at"]).tz_convert(TIMEZONE)
     with st.container(border=True):
         text, get, remove = st.columns([4, 1, 1], vertical_alignment="center")
-        text.markdown(f":violet[{ICONS[format_]}] {FORMATS[format_]}")
-        # sem markdown: o nome e livre
-        text.text(report["portfolio"])
+        show_title(text, report)
         text.caption(f"{created:%d/%m/%Y às %H:%M}, {number(report['size'] / 1024, 0)} KB")
         get.download_button(
             "Baixar",
@@ -72,12 +122,16 @@ def show_report(report: dict) -> None:
         with remove.popover("Apagar", width="stretch"):
             st.write("Apagar este relatório? Não dá para desfazer.")
             if st.button("Sim, apagar", key=f"delete-{id_}"):
-                try:
-                    api("DELETE", f"reports/{id_}")
-                except ApiError as e:
-                    st.error(str(e))
-                else:
-                    done("Relatório apagado.")
+                change("DELETE", f"reports/{id_}", "Relatório apagado.")
+
+
+def change(method: str, path: str, message: str) -> None:
+    try:
+        api(method, path)
+    except ApiError as e:
+        st.error(str(e))
+    else:
+        done(message)
 
 
 def done(message: str) -> None:
@@ -94,7 +148,7 @@ try:
 except ApiError as error:
     if error.status == UNAVAILABLE:
         st.warning(
-            "Os relatórios ficam no S3 simulado pelo LocalStack, que não está no ar. Se você usa "
+            "Os relatórios usam o S3 e o SQS simulados pelo LocalStack, que não está no ar. Se você usa "
             "as imagens prontas, ligue-o com `docker compose -f docker-compose.release.yml "
             "--profile s3 up -d` e espere cerca de um minuto."
         )
@@ -103,4 +157,10 @@ except ApiError as error:
     st.button("Tentar de novo")
 else:
     show_generate()
-    show_reports(stored)
+    on_the_way = [report["id"] for report in stored if report["status"] in WAITING]
+    if on_the_way:
+        show_waiting(on_the_way)
+    failed = [report for report in stored if report["status"] == "FAILED"]
+    if failed:
+        show_failed(failed)
+    show_reports([report for report in stored if report["status"] == "READY"])

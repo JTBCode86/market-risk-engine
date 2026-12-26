@@ -78,7 +78,7 @@ echo "$answer"
 grep -q '"status":"BREACHED"' <<<"$answer"
 [ "$(status -X DELETE http://127.0.0.1:8080/api/limits/1)" = 204 ]
 
-# o bucket e criado quando o LocalStack fica pronto
+# o bucket e as filas sao criados quando o LocalStack fica pronto
 "${retry[@]}" http://127.0.0.1:8080/api/reports; echo
 
 # todas as telas, com a API de verdade

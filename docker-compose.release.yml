@@ -27,16 +27,16 @@ services:
       interval: 3s
       retries: 20
 
-  # S3 simulado, para a tela Relatorios; a imagem e grande e por isso so sobe quando pedida:
+  # S3 e SQS simulados, para a tela Relatorios; a imagem e grande e por isso so sobe quando pedida:
   #   docker compose -f docker-compose.release.yml --profile s3 up -d
   localstack:
     image: localstack/localstack:3
     profiles: [s3]
     environment:
-      SERVICES: s3
+      SERVICES: s3,sqs
     configs:
-      - source: s3-buckets
-        target: /etc/localstack/init/ready.d/buckets.sh
+      - source: aws-resources
+        target: /etc/localstack/init/ready.d/resources.sh
         mode: 0755
 
   api:
@@ -67,10 +67,16 @@ services:
 
 # roda dentro do LocalStack sempre que ele inicia
 configs:
-  s3-buckets:
+  aws-resources:
     content: |
       #!/bin/sh
       awslocal --region sa-east-1 s3 mb s3://mre-reports
+      # apos tres entregas sem sucesso, o pedido vai para a fila de falhas
+      awslocal --region sa-east-1 sqs create-queue --queue-name mre-report-failed
+      awslocal --region sa-east-1 sqs create-queue --queue-name mre-report-requests --attributes '{
+        "VisibilityTimeout": "180",
+        "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:sa-east-1:000000000000:mre-report-failed\",\"maxReceiveCount\":\"3\"}"
+      }'
 
 volumes:
   engine-cache:

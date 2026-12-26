@@ -9,8 +9,8 @@ services:
     volumes:
       - localstack-data:/var/lib/localstack
     configs:
-      - source: s3-buckets
-        target: /etc/localstack/init/ready.d/buckets.sh
+      - source: aws-resources
+        target: /etc/localstack/init/ready.d/resources.sh
         mode: 0755
 
   postgres:
@@ -68,10 +68,16 @@ services:
 
 # roda dentro do LocalStack sempre que ele inicia
 configs:
-  s3-buckets:
+  aws-resources:
     content: |
       #!/bin/sh
       awslocal --region sa-east-1 s3 mb s3://mre-reports
+      # apos tres entregas sem sucesso, o pedido vai para a fila de falhas
+      awslocal --region sa-east-1 sqs create-queue --queue-name mre-report-failed
+      awslocal --region sa-east-1 sqs create-queue --queue-name mre-report-requests --attributes '{
+        "VisibilityTimeout": "180",
+        "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:sa-east-1:000000000000:mre-report-failed\",\"maxReceiveCount\":\"3\"}"
+      }'
 
 volumes:
   engine-cache:
