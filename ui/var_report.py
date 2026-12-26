@@ -79,5 +79,32 @@ def contribution_view(table: pd.DataFrame) -> Styler:
     return table[list(columns)].rename(columns=columns).style.format(formats, na_rep="")
 
 
+def liquidity_table(items: list[dict]) -> Styler:
+    """Precos de compra e venda e custo de sair de cada posicao; sem cotacao, celulas vazias."""
+    table = pd.DataFrame(
+        {
+            "Ativo": [i["ticker"] for i in items],
+            "Classe": [CLASSES[i["asset_type"]] for i in items],
+            "Valor (R$)": [i["market_value"] for i in items],
+            "Bid (R$)": [i["bid"] for i in items],
+            "Ask (R$)": [i["ask"] for i in items],
+            "Spread": [i["spread_pct"] for i in items],
+            "Custo de sair (R$)": [i["cost"] for i in items],
+            "Cotação": [_quote_source(i) for i in items],
+        }
+    )
+    numbers = ["Valor (R$)", "Bid (R$)", "Ask (R$)", "Spread", "Custo de sair (R$)"]
+    # uma coluna sem nenhuma cotacao viria como texto
+    table[numbers] = table[numbers].astype(float)
+    formats = dict.fromkeys(numbers, number) | {"Spread": _pct}
+    return table.style.format(formats, na_rep="")
+
+
+def _quote_source(item: dict) -> str:
+    if item["source"] == "treasury":
+        return f"Tesouro, {date.fromisoformat(item['quote_day']):%d/%m/%Y}"
+    return "Da carteira" if item["source"] else "Não informada"
+
+
 def _pct(value: float) -> str:
     return percent(value, 2)

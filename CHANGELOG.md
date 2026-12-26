@@ -3,7 +3,7 @@
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## Próxima versão
-- Custo de liquidez: colunas `bid` e `ask` na carteira e VaR com o custo de sair, pela API.
+- Custo de liquidez: colunas `bid` e `ask` na carteira e VaR com o custo de sair, na API, na tela de VaR e nos relatórios.
 
 ## [1.0.0]
 

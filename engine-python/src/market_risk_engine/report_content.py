@@ -110,6 +110,10 @@ def build_report(
     for item in var.results:
         if (item.method, item.confidence, item.horizon_days) == ("historical", 0.99, 1):
             headline.append(("VaR histórico, 99%, 1 dia (R$)", item.amount, "money"))
+            if item.with_liquidity is not None:
+                partial = "" if var.liquidity.coverage == 1 else ", parcial"
+                label = f"Esse VaR com o custo de sair{partial} (R$)"
+                headline.append((label, item.with_liquidity, "money"))
             headline.append(("CVaR histórico, 99%, 1 dia (R$)", item.cvar, "money"))
     worst = min(stress.scenarios, key=lambda s: s.pnl)
     headline.append((f"Pior cenário: {_scenario(worst.scenario.name)} (R$)", worst.pnl, "money"))
@@ -119,6 +123,7 @@ def build_report(
         _var(var),
         _by_class(var),
         _contributions(var),
+        _liquidity(var),
         *_backtest(backtest),
         *_stress(stress),
         _rate_scenarios(var),
@@ -201,6 +206,7 @@ def _var(var: VarReport) -> Table:
             Column("VaR de mercado (R$)", "money", detail=True),
             Column("VaR de spread (R$)", "money", detail=True),
             Column("Diversificação (R$)", "money", detail=True),
+            Column("VaR com liquidez (R$)", "money", detail=True),
         ],
         [
             (
@@ -214,6 +220,7 @@ def _var(var: VarReport) -> Table:
                 r.market_amount,
                 r.spread_amount,
                 r.diversification,
+                r.with_liquidity,
             )
             for r in var.results
         ],
@@ -299,6 +306,54 @@ def _contributions(var: VarReport) -> Table:
         note="Contribuição negativa é de posição que protege a carteira.",
         summary_rows=rows(sorted(main, key=lambda c: -c.component)),
         summary_note="Aqui, só o método paramétrico a 99% e 1 dia.",
+    )
+
+
+def _liquidity(var: VarReport) -> Table:
+    liquidity = var.liquidity
+    sources = {"portfolio": "Da carteira", "treasury": "Tesouro", None: "Não informada"}
+    note = (
+        "Custo de sair pelo bid (ou pelo ask, em posição vendida), em relação ao preço da "
+        "carteira. Nos títulos públicos é zero: o preço de referência já é o de venda. O spread "
+        "costuma aumentar em uma crise, e o tamanho da posição não entra na conta."
+    )
+    if liquidity.coverage < 1:
+        note += (
+            " Sem cotação, o custo é desconhecido, e não zero: há posições sem cotação, e o VaR "
+            "com o custo de sair está incompleto."
+        )
+    return Table(
+        "Liquidez",
+        "Custo de liquidez",
+        [
+            Column("Ativo"),
+            Column("Classe", detail=True),
+            Column("Valor (R$)", "money"),
+            Column("Bid (R$)", "money"),
+            Column("Ask (R$)", "money"),
+            Column("Spread", "percent"),
+            Column("Custo de sair (R$)", "money"),
+            Column("Cotação"),
+            Column("Dia da cotação", "date", detail=True),
+        ],
+        # sem nenhuma cotacao, nao ha o que mostrar
+        []
+        if liquidity.cost is None
+        else [
+            (
+                i.ticker,
+                CLASSES[i.asset_type],
+                i.market_value,
+                i.bid,
+                i.ask,
+                i.spread_pct,
+                i.cost,
+                sources[i.source],
+                i.quote_day,
+            )
+            for i in liquidity.items
+        ],
+        note=note,
     )
 
 

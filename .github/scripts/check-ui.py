@@ -13,7 +13,10 @@ from client import ApiError, api, download
 from formatting import number
 from streamlit.testing.v1 import AppTest
 
-CSV = b"asset_type,ticker,quantity,price\nACAO,DEMO3,500,40\nFII,DEMO11,200,100\n"
+CSV = (
+    b"asset_type,ticker,quantity,price,bid,ask\n"
+    b"ACAO,DEMO3,500,40,39.9,40.1\nFII,DEMO11,200,100,,\n"
+)
 NAME = "Verificacao da interface"
 
 
@@ -161,6 +164,8 @@ def main() -> None:
         if (r["method"], r["confidence"], r["horizon_days"]) == chosen
     )
     assert var.metric[0].value == number(amount)
+    # 500 acoes a R$ 0,10 do bid
+    assert number(amount + 50) in var.markdown[1].value
     assert "dias" in view("retornos", state).markdown[0].value
 
     stress = click(view("stress", state), "Calcular stress", "stress")
