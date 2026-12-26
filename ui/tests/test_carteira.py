@@ -2,6 +2,7 @@ import pytest
 import requests
 from conftest import UI, limit_item, position, run
 
+from calculation import excel_example
 from charts import value_bars
 from formatting import brl, percent
 from portfolio import class_table, positions_table
@@ -98,8 +99,19 @@ def test_another_file_discards_the_old_result(api):
     assert "report" not in app.session_state and "portfolio_file" not in app.session_state
 
 
-def test_a_file_that_is_not_utf8_is_explained(api):
-    assert "CSV UTF-8" in upload(run(), "ação".encode("latin-1")).sidebar.error[0].value
+def test_the_encoding_of_the_common_excel_csv_is_accepted(api):
+    app = upload(run(), "ação – R$".encode("cp1252"))
+    assert app.session_state["portfolio_file"]["payload"] == {"csv": "ação – R$"}
+
+
+def test_a_file_that_is_not_text_is_explained(api):
+    assert "CSV UTF-8" in upload(run(), b"\x81\x8d").sidebar.error[0].value
+
+
+def test_the_excel_example_has_semicolons_and_decimal_commas():
+    text = excel_example().decode("utf-8-sig")
+    assert text.startswith("asset_type;ticker;quantity;price;")
+    assert "CDB DEMO;10;1000;2029-06-15;1,10;CDI" in text
 
 
 @pytest.mark.parametrize(

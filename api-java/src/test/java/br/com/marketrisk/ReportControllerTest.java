@@ -106,6 +106,17 @@ class ReportControllerTest {
     }
 
     @Test
+    void keepsTheOrderOfReportsFromTheSameSecond() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            create("pdf", "r" + i).andExpect(status().isCreated());
+            Thread.sleep(2);
+        }
+        mvc.perform(get("/api/reports"))
+                .andExpect(jsonPath("$[*].portfolio", org.hamcrest.Matchers.contains(
+                        "r7", "r6", "r5", "r4", "r3", "r2", "r1", "r0")));
+    }
+
+    @Test
     void anUnnamedPortfolioIsStored() throws Exception {
         create("pdf", " ").andExpect(jsonPath("$.portfolio").value("Sem nome"));
     }

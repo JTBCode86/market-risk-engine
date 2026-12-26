@@ -1,6 +1,6 @@
 import streamlit as st
 
-from calculation import EXAMPLE, header, needs_portfolio
+from calculation import EXAMPLE, excel_example, header, needs_portfolio
 from charts import value_bars
 from formatting import number
 from portfolio import class_table, positions_table
@@ -9,13 +9,30 @@ from portfolio import class_table, positions_table
 def file_format() -> None:
     st.subheader("Como montar o arquivo")
     st.markdown(
-        "O arquivo usa vírgula entre as colunas e ponto nos decimais. São obrigatórias "
+        "Use o Excel e salve como CSV, ou qualquer editor de texto. São obrigatórias "
         "`asset_type`, `ticker`, `quantity` (negativa se vendida) e `price`; renda fixa, crédito "
         "e opções pedem mais algumas, explicadas no README. O jeito mais fácil é baixar o exemplo e "
         "trocar as posições pelas suas:"
     )
-    st.download_button(
-        "Baixar carteira de exemplo", EXAMPLE.read_bytes(), "carteira_demo.csv", "text/csv"
+    with st.container(horizontal=True):
+        st.download_button(
+            "Exemplo para o Excel em português",
+            excel_example(),
+            "carteira_demo_excel.csv",
+            "text/csv",
+            icon=":material/table_view:",
+        )
+        st.download_button(
+            "Exemplo com vírgulas",
+            EXAMPLE.read_bytes(),
+            "carteira_demo.csv",
+            "text/csv",
+            icon=":material/description:",
+        )
+    st.caption(
+        "Os dois formatos são aceitos: `;` com vírgula nos decimais e datas DD/MM/AAAA (Excel em "
+        "português), ou `,` com ponto nos decimais e datas AAAA-MM-DD. No formato do Excel, "
+        "escreva 1234 ou 1.234,00, e não 1.234, que pode ser lido de dois jeitos."
     )
 
 

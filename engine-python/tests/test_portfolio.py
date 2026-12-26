@@ -11,7 +11,7 @@ SAMPLE = Path(__file__).parent / "sample_portfolio.csv"
 
 
 def test_sample_portfolio_loads_all_asset_types():
-    pf = Portfolio.from_csv(SAMPLE)
+    pf = Portfolio.from_csv(StringIO(SAMPLE.read_text()))
     assert {p.asset_type for p in pf.positions} == set(AssetType)
     assert pf.market_value == pytest.approx(
         1000 * 38.5 + 500 * 62.1 + 200 * 160 - 1000 * 1.2 + 100 * 1050 + 50 * 980 + 50 * 1010 + 30 * 4300
@@ -56,8 +56,8 @@ HEADER = "asset_type,ticker,quantity,price,maturity\n"
         ("", "CSV vazio ou mal formado"),
         (HEADER + 'ACAO,"DEMO3,1,2,\n', "CSV vazio ou mal formado"),
         (HEADER, "carteira vazia"),
-        # o Excel em portugues separa por ponto e virgula
-        ("asset_type;ticker;quantity;price\nACAO;DEMO3;10;40,5\n", "faltam colunas: asset_type"),
+        ("asset_type;ticker;quantity\nACAO;DEMO3;10\n", "faltam colunas: price"),
+        ("asset_type|ticker\nACAO|DEMO3\n", "faltam colunas: asset_type"),
         (HEADER + "BTC,A,1,1,\n", "linha 2 [asset_type]: use 'ACAO', 'FII'"),
         (HEADER + "ACAO,A,1,-5,\n", "linha 2 [price]: deve ser maior que 0"),
         (HEADER + "ACAO,A,inf,5,\n", "linha 2 [quantity]: deve ser um numero"),

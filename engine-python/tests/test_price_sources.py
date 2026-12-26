@@ -115,7 +115,7 @@ def test_demo_prices_do_not_depend_on_the_period():
     [
         "data,AAA\n2026-12-22,1\n",
         "date,AAA\n22/12/2026,1\n",
-        "date;AAA\n2026-12-22;1,5\n",
+        "date|AAA\n2026-12-22|1.5\n",
         "date,AAA\n2026-12-22,abc\n",
         "date,AAA\n2026-12-22,1\n2026-12-22,2\n",
         "",

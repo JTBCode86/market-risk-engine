@@ -1,4 +1,5 @@
 from datetime import date
+from io import StringIO
 
 import numpy as np
 import pandas as pd
@@ -69,10 +70,8 @@ def test_clean_rejects_nonpositive_and_short_history():
         clean_prices(_prices(10), min_obs=30)
 
 
-def test_csv_provider(tmp_path):
-    csv = tmp_path / "px.csv"
-    _prices().rename_axis("date").to_csv(csv)
-    prov = CsvPriceProvider(csv)
+def test_csv_provider():
+    prov = CsvPriceProvider(StringIO(_prices().rename_axis("date").to_csv()))
     out = prov.get_prices(["AAA"], date(2026, 1, 1), date(2026, 3, 1))
     assert list(out.columns) == ["AAA"]
     missing = prov.get_prices(["ZZZ"], date(2026, 1, 1), date(2026, 3, 1))
