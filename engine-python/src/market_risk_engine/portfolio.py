@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 from enum import Enum
-from io import StringIO
 from pathlib import Path
+from typing import TextIO
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field, model_validator
@@ -162,7 +162,7 @@ class Portfolio(BaseModel):
         return cls(positions=positions)
 
     @classmethod
-    def from_csv(cls, source: str | Path | StringIO) -> Portfolio:
+    def from_csv(cls, source: TextIO) -> Portfolio:
         try:
             table = read_table(source, "maturity", NUMBER_COLUMNS.__contains__)
         except AmbiguousNumberError as exc:

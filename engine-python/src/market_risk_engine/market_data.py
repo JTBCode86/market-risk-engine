@@ -11,9 +11,8 @@ import re
 import zlib
 from collections.abc import Callable
 from datetime import date, timedelta
-from io import StringIO
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TextIO
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -106,7 +105,7 @@ class DemoPriceProvider:
 class CsvPriceProvider:
     """Precos de um CSV do usuario: coluna `date` e uma coluna por ticker."""
 
-    def __init__(self, source: str | Path | StringIO):
+    def __init__(self, source: TextIO):
         try:
             table = read_table(source, "date", lambda name: name != "date")
             table = table.dropna(how="all")

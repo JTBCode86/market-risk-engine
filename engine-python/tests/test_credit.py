@@ -82,7 +82,7 @@ def test_positions_with_and_without_optional_columns():
 
 
 def test_old_portfolio_files_still_work():
-    positions = Portfolio.from_csv(SAMPLE).positions
+    positions = Portfolio.from_csv(StringIO(SAMPLE.read_text())).positions
     credit = [p for p in positions if p.ticker in ("VALE23", "CRI001", "CRA001")]
     assert [credit_bond_from_position(p).rate for p in credit] == [0.0125, 0.08, 1.05]
 

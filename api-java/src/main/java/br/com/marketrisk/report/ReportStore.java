@@ -26,11 +26,12 @@ import software.amazon.awssdk.services.s3.model.S3Object;
 public class ReportStore {
 
     private static final String PREFIX = "reports/";
-    private static final Pattern ID = Pattern.compile("\\d{14}-[0-9a-f]{8}");
+    private static final Pattern ID = Pattern.compile("\\d{14,17}-[0-9a-f]{8}");
     private static final Pattern KEY =
             Pattern.compile(PREFIX + "(" + ID + ")/([^/]+)\\.(pdf|xlsx)");
+    /** Com milissegundos, para manter a ordem de relatorios gerados no mesmo segundo. */
     private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS").withZone(ZoneOffset.UTC);
 
     private final S3Client s3;
     private final String bucket;

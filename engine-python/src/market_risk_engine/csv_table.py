@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from io import StringIO
-from pathlib import Path
+from typing import TextIO
 
 import pandas as pd
 
@@ -32,14 +32,16 @@ class AmbiguousNumberError(ValueError):
 
 
 def read_table(
-    source: str | Path | StringIO, date_column: str, is_number: Callable[[str], bool]
+    source: TextIO, date_column: str, is_number: Callable[[str], bool]
 ) -> pd.DataFrame:
     """A tabela, com os nomes das colunas sem espacos nas pontas.
+
+    Recebe o texto ja aberto, e nunca um caminho: o conteudo vem do usuario.
 
     No formato do Excel, numeros e datas saem como texto no formato comum (1234.5 e 2031-01-02).
     O que nao for reconhecido fica como veio, para quem chamou apontar o erro.
     """
-    text = source.read() if isinstance(source, StringIO) else Path(source).read_text("utf-8-sig")
+    text = source.read()
     header = next((line for line in text.splitlines() if line.strip()), "")
     if ";" not in header or "," in header:
         return pd.read_csv(StringIO(text)).rename(columns=lambda name: str(name).strip())

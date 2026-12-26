@@ -11,7 +11,7 @@ SAMPLE = Path(__file__).parent / "sample_portfolio.csv"
 
 
 def test_sample_portfolio_loads_all_asset_types():
-    pf = Portfolio.from_csv(SAMPLE)
+    pf = Portfolio.from_csv(StringIO(SAMPLE.read_text()))
     assert {p.asset_type for p in pf.positions} == set(AssetType)
     assert pf.market_value == pytest.approx(
         1000 * 38.5 + 500 * 62.1 + 200 * 160 - 1000 * 1.2 + 100 * 1050 + 50 * 980 + 50 * 1010 + 30 * 4300

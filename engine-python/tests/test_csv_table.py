@@ -17,12 +17,13 @@ def portfolio(text):
 
 
 def test_the_example_saved_by_excel_is_the_same_portfolio():
-    text = EXAMPLE.read_text(encoding="utf-8").replace(",", ";").replace(".", ",")
+    common = EXAMPLE.read_text(encoding="utf-8")
+    text = common.replace(",", ";").replace(".", ",")
     # o Excel tambem troca o formato das datas ao salvar
     for iso, local in {"2031-01-01": "01/01/2031", "2028-06-16": "16/06/2028"}.items():
         assert iso in text
         text = text.replace(iso, local)
-    assert portfolio(text) == Portfolio.from_csv(EXAMPLE)
+    assert portfolio(text) == portfolio(common)
 
 
 @pytest.mark.parametrize(
