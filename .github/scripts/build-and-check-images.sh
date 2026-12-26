@@ -26,7 +26,16 @@ finish() {
 }
 trap finish EXIT
 # as nossas imagens nunca sao baixadas: testa exatamente o que foi construido acima
-"${compose[@]}" pull postgres localstack
+pull() {
+  # o Docker Hub as vezes falha no meio do download; o que ja veio e aproveitado
+  for wait in 10 30 60; do
+    "${compose[@]}" pull -q "$@" && return
+    echo "download de $* falhou; nova tentativa em ${wait}s"
+    sleep "$wait"
+  done
+  "${compose[@]}" pull -q "$@"
+}
+pull postgres localstack
 "${compose[@]}" up -d --pull never
 
 retry=(curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 10)
