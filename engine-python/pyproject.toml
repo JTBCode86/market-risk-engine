@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "market-risk-engine"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Servico de calculo de risco de mercado (VaR, CVaR)"
 requires-python = ">=3.11"
 dependencies = ["numpy", "pandas", "scipy", "fastapi", "uvicorn", "openpyxl", "reportlab"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "ruff", "httpx", "pypdf"]
+
+[tool.setuptools.dynamic]
+version = { attr = "market_risk_engine.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
