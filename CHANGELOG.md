@@ -2,9 +2,22 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## Próxima versão
-- Custo de liquidez: colunas `bid` e `ask` na carteira e VaR com o custo de sair, na API, na tela de VaR e nos relatórios.
+## [1.1.0]
+
+O VaR agora também mostra quanto custa sair das posições.
+
+### Custo de liquidez
+- Colunas opcionais `bid` e `ask` na carteira, no CSV ou na tela.
+- Spread e custo de sair de cada posição, e o VaR com esse custo, na tela de VaR, nos relatórios e na API. O VaR em si e os limites não mudam.
+- Nos títulos públicos, o spread vem do Tesouro Direto e não soma custo: o preço de referência já é o de venda.
+- Sem cotação, o custo aparece como desconhecido, e nunca como zero.
+
+### Aparência
 - Logotipo no painel lateral, na aba do navegador e no README.
+
+### Limites conhecidos
+- O spread é o do momento informado, e costuma aumentar em uma crise.
+- O tamanho da posição não entra no custo de sair.
 
 ## [1.0.0]
 
@@ -32,4 +45,5 @@ Primeira versão. Projeto educacional: os resultados são estimativas, e não re
 - O calote do emissor e a falta de liquidez não entram no cálculo.
 - Preços reais de ações e FIIs dependem de um CSV seu ou da sua chave gratuita da EODHD.
 
+[1.1.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.1.0
 [1.0.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.0.0

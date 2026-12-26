@@ -110,6 +110,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Custo de liquidez na tela de VaR, nos relatórios em PDF e Excel e na carteira de exemplo
 - [x] Logotipo no painel lateral, na aba do navegador e no README
 - [x] Versão 1.0.0: CHANGELOG.md e imagens com o número da versão, a partir da tag do release
+- [x] Versão 1.1.0: custo de liquidez e logotipo
 
 ---
 
