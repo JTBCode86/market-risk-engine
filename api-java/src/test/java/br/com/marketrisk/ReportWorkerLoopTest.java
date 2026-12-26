@@ -7,9 +7,38 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class ReportWorkerLoopTest {
+
+    /** Muitas vezes, porque o defeito que evita depende da ordem em que as threads andam. */
+    @Test
+    void alwaysStarts() {
+        for (int i = 0; i < 2000; i++) {
+            var polled = new CountDownLatch(1);
+            ReportWorker worker = new ReportWorker(null, null, null, null, null) {
+                @Override
+                void poll() {
+                    polled.countDown();
+                    throw new IllegalStateException("fora do ar");
+                }
+            };
+            var loop = new ReportWorkerLoop(worker);
+            loop.start();
+            assertThat(wait(polled)).as("partida %d", i).isTrue();
+            loop.stop();
+        }
+    }
+
+    private static boolean wait(CountDownLatch latch) {
+        try {
+            return latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     @Test
     void keepsPollingUntilItStops() {

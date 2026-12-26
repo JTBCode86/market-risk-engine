@@ -24,7 +24,9 @@ class ReportWorkerLoop implements SmartLifecycle {
 
     @Override
     public void start() {
-        thread = Thread.ofPlatform().daemon().name("report-worker").start(this::run);
+        // guardada antes de partir: a thread ja nasce perguntando se deve continuar
+        thread = Thread.ofPlatform().daemon().name("report-worker").unstarted(this::run);
+        thread.start();
     }
 
     private void run() {
