@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml)
+[![Cobertura mínima: 95%](https://img.shields.io/badge/cobertura-%E2%89%A5%2095%25-brightgreen)](#testes)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
