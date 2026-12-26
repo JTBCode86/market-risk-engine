@@ -24,6 +24,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
 | Quanto posso perder em um dia ruim? | VaR histórico, paramétrico e Monte Carlo, a 95% e 99%, em 1 e 10 dias |
 | E se for pior que isso? | CVaR, a perda média nos piores casos |
 | De onde vem o risco? | VaR por classe e contribuição de cada posição |
+| Quanto custa sair das posições? | Custo de liquidez, pelo bid e ask, somado ao VaR |
 | E em uma crise? | Stress tests, inclusive pelo beta de cada ação |
 | Dá para confiar no número? | Backtesting com o teste de Kupiec |
 | Estou dentro do que aceito perder? | Limites de VaR, com alerta e histórico |
@@ -464,7 +465,7 @@ Limites:
 
 - Os cenários não têm probabilidade: mostram o tamanho da perda, não a chance de ela acontecer.
 - Os choques de juros são próximos das maiores variações em 21 dias úteis dos títulos do Tesouro desde 2005. Os de ações, FIIs, spread e volatilidade são hipóteses deste projeto.
-- No resultado principal, todas as ações se movem igual. A curva de juros sobe o mesmo em todos os prazos. A falta de liquidez e o calote do emissor ficam de fora.
+- No resultado principal, todas as ações se movem igual. A curva de juros sobe o mesmo em todos os prazos. O custo de liquidez e o calote do emissor ficam de fora.
 
 ## Uso de inteligência artificial
 

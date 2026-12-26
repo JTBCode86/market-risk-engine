@@ -57,6 +57,14 @@ VAR = [
         "um VaR de R$ 279 em 1 dia vira 279 × 3,16 = cerca de R$ 882 em 10 dias, e não R$ 2.790.",
         "var",
     ),
+    Card(
+        "Custo de liquidez",
+        "Na bolsa há dois preços: o bid, de quem quer comprar, e o ask, de quem quer vender. Quem "
+        "vende recebe o bid, e essa diferença se soma ao VaR.",
+        "1.000 ações a R$ 10,00, com bid de R$ 9,90: vender agora custa R$ 100. Com um VaR de "
+        "R$ 300, o VaR com liquidez é R$ 400.",
+        "var",
+    ),
 ]
 SOURCES = [
     Card(

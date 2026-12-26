@@ -2,7 +2,7 @@ import pytest
 from conftest import run
 
 from charts import value_bars
-from var_report import contribution_table, contribution_view, pick
+from var_report import contribution_table, contribution_view, liquidity_table, pick
 
 PAGE = "views/var.py"
 METHODS = ("historical", "parametric", "monte_carlo")
@@ -22,7 +22,21 @@ def contribution(ticker="DEMO3", component=60.0, share=0.6, maturity=None, **cha
     } | changes  # fmt: skip
 
 
-def report(diversification=5.0, positions=2):
+def quote(ticker="DEMO3", source=None, quote_day=None, bid=None, ask=None, spread=None, cost=None):
+    return {
+        "ticker": ticker, "asset_type": "ACAO", "market_value": 1000.0, "source": source,
+        "quote_day": quote_day, "bid": bid, "ask": ask, "spread_pct": spread, "cost": cost,
+    }  # fmt: skip
+
+
+UNQUOTED = quote()
+QUOTED = quote(source="portfolio", bid=9.9, ask=10.1, spread=0.02, cost=100.0)
+BOND = quote("LTN", "treasury", "2026-12-23", 596.65, 599.78, 0.00523, 0.0)
+
+
+def report(diversification=5.0, positions=2, quotes=(UNQUOTED,)):
+    known = [q for q in quotes if q["source"]]
+    cost = sum(q["cost"] for q in known) if known else None
     results, by_class, contributions = [], [], []
     for method, confidence, days in CASES:
         case = {"method": method, "confidence": confidence, "horizon_days": days}
@@ -30,6 +44,7 @@ def report(diversification=5.0, positions=2):
         results.append(
             case | {"amount": value, "pct": 0.0123, "cvar": value * 2}
             | {"diversification": diversification}
+            | {"with_liquidity": None if cost is None else value + cost}
         )  # fmt: skip
         by_class += [
             case | {"asset_class": "FII", "amount": 5.0},
@@ -40,6 +55,7 @@ def report(diversification=5.0, positions=2):
     return {
         "observations": 246, "start": "2025-12-29", "end": "2026-12-23",
         "results": results, "by_class": by_class, "contributions": contributions,
+        "liquidity": {"cost": cost, "coverage": len(known) / len(quotes), "items": list(quotes)},
     }  # fmt: skip
 
 
@@ -66,7 +82,7 @@ def test_filters_change_every_part():
     assert app.dataframe[0].value["VaR (R$)"].tolist() == [119.5, 219.5, 319.5]
     assert "R$ 324,50" in app.caption[2].value
     assert "10 dias" in app.markdown[0].value
-    assert not app.info
+    assert not any("paramétrico" in i.value for i in app.info)
 
 
 def test_says_that_the_historical_method_has_no_contribution():
@@ -102,3 +118,30 @@ def test_contributions_go_from_the_riskiest_to_the_best_hedge():
 def test_pick_keeps_only_the_chosen_case():
     assert len(pick(report()["results"], 0.99, 1)) == 3
     assert len(pick(report()["results"], 0.99, 1, "historical")) == 1
+
+
+def test_shows_the_var_with_the_cost_of_leaving():
+    app = run(PAGE, report=report(quotes=(QUOTED, BOND)))
+    assert app.metric[0].value == "110,90"
+    text = app.markdown[1].value
+    assert "R$ 100,00." in text and "R$ 210,90" in text and "sem contar" not in text
+    assert not any("desconhecido" in i.value for i in app.info)
+
+
+def test_warns_when_part_of_the_portfolio_has_no_quote():
+    app = run(PAGE, report=report(quotes=(QUOTED, quote("DEMO4"))))
+    assert "sem contar as posições sem cotação" in app.markdown[1].value
+    assert "50,0% do valor" in app.info[1].value
+
+
+def test_without_quotes_there_is_no_var_with_liquidity():
+    app = run(PAGE, report=report())
+    assert not any("VaR com" in m.value for m in app.markdown)
+    assert "0,0% do valor" in app.info[1].value
+
+
+def test_the_liquidity_table_says_where_the_quote_comes_from():
+    table = liquidity_table([QUOTED, BOND, quote("CDB")])
+    assert table.data["Cotação"].tolist() == ["Da carteira", "Tesouro, 23/12/2026", "Não informada"]
+    assert "2,00%" in table.to_html() and "0,52%" in table.to_html()
+    assert liquidity_table([UNQUOTED]).data["Custo de sair (R$)"].isna().all()

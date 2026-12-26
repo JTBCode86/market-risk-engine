@@ -228,3 +228,20 @@ def test_report_says_why_the_beta_is_missing(market):
     market()
     assert "Betas" not in _excel(EVERYTHING).sheetnames
     assert "Resultado pelo beta indisponível" in _pdf(EVERYTHING)
+
+
+def test_cost_of_leaving_appears_only_with_quotes(market):
+    market()
+    quoted = "asset_type,ticker,quantity,price,maturity,bid,ask\nACAO,AAA,500,40,,39.9,40.1\n"
+    quoted += "RENDA_FIXA,LTN2029,100,770,2029-01-01,,\n"
+    client = TestClient(app)
+    excel = client.post("/portfolio/report/excel", json={"csv": quoted})
+    book = openpyxl.load_workbook(BytesIO(excel.content))
+    stock, bond = _rows(book, "Liquidez")
+    assert stock[3:8] == [39.9, 40.1, pytest.approx(0.005), pytest.approx(50), "Da carteira"]
+    assert bond[3:8] == [None, None, None, None, "Não informada"]
+    assert all(r[10] == pytest.approx(r[3] + 50) for r in _rows(book, "VaR e CVaR"))
+    pdf = client.post("/portfolio/report/pdf", json={"csv": quoted})
+    text = "\n".join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)
+    assert "Custo de liquidez" in text and "Esse VaR com o custo de sair, parcial (R$)" in text
+    assert "Liquidez" not in _excel(STOCK).sheetnames

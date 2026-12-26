@@ -10,6 +10,7 @@ from var_report import (
     class_table,
     contribution_table,
     contribution_view,
+    liquidity_table,
     methods_table,
     pick,
 )
@@ -26,6 +27,7 @@ def show(report: dict) -> None:
     show_total(result, report)
     show_classes(result, pick(report["by_class"], confidence, days, method))
     show_contributions(report["contributions"], confidence, days, method)
+    show_liquidity(report["liquidity"])
 
 
 def show_total(result: dict, report: dict) -> None:
@@ -40,6 +42,13 @@ def show_total(result: dict, report: dict) -> None:
         f"**{brl(result['amount'])}**. Nos outros {percent(1 - result['confidence'], 0)}, a perda "
         f"média é de **{brl(result['cvar'])}** (CVaR)."
     )
+    liquidity = report["liquidity"]
+    if liquidity["cost"] is not None:
+        partial = "" if liquidity["coverage"] == 1 else ", sem contar as posições sem cotação"
+        st.markdown(
+            f"Sair das posições agora custaria mais {brl(liquidity['cost'])}{partial}. O **VaR com "
+            f"liquidez** é de **{brl(result['with_liquidity'])}**."
+        )
     st.subheader("Comparação dos métodos")
     same_case = pick(report["results"], result["confidence"], days)
     st.dataframe(methods_table(same_case), hide_index=True, width="stretch")
@@ -82,6 +91,25 @@ def show_contributions(items: list[dict], confidence: float, days: int, method: 
         "protege a carteira. O marginal é quanto o VaR muda para cada R$ 1 a mais comprado."
     )
     st.dataframe(contribution_view(table), hide_index=True, width="stretch")
+
+
+
+def show_liquidity(liquidity: dict) -> None:
+    st.subheader("Custo de liquidez")
+    st.caption(
+        "Quem vende recebe o bid, a melhor oferta de compra; quem está vendido recompra no ask. "
+        "O custo de sair é a distância entre esse preço e o da carteira. Nos títulos públicos ele "
+        "é zero, porque o preço de referência já é o de venda."
+    )
+    if liquidity["coverage"] < 1:
+        st.info(
+            f"Há cotação para {percent(liquidity['coverage'])} do valor da carteira. Nas outras "
+            "posições o custo é desconhecido, e não zero. Para incluí-las, preencha **Bid** e "
+            "**Ask** em Carteira > Editar posições."
+        )
+    table = liquidity_table(liquidity["items"])
+    st.dataframe(table, hide_index=True, width="stretch", placeholder="")
+    st.caption("O spread costuma aumentar em uma crise, e o tamanho da posição não entra na conta.")
 
 
 header("VaR", "Quanto a carteira pode perder em um dia ruim, e de onde vem esse risco.")

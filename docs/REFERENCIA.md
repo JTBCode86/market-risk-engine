@@ -98,7 +98,7 @@ Só entra no histórico o que você calcula: não há cálculo automático diár
 
 ## Relatórios em PDF e Excel
 
-`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
+`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, custo de liquidez, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
 
 ```powershell
 Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.pdf
