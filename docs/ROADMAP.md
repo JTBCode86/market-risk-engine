@@ -101,6 +101,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] CSV do Excel em português na carteira e nos preços (csv_table.py): ponto e vírgula, vírgula nos decimais e datas DD/MM/AAAA
 - [x] Carteiras salvas com nome no PostgreSQL (`/api/portfolios`), abertas pelo painel lateral
 - [x] Posições montadas e editadas na tela Carteira, com opção de desfazer e de baixar o CSV
+- [x] Tela Comparar: risco de duas carteiras lado a lado e o que mudou nas posições
 
 ---
 

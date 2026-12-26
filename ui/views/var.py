@@ -2,9 +2,9 @@ from datetime import date
 
 import streamlit as st
 
-from calculation import header, needs_report
+from calculation import choose_case, header, needs_report
 from charts import value_bars
-from formatting import METHODS, brl, number, percent
+from formatting import brl, number, percent
 from var_report import (
     EFFECTS,
     class_table,
@@ -21,14 +21,7 @@ MAX_BARS = 15
 def show(report: dict) -> None:
     start, end = (f"{date.fromisoformat(report[key]):%d/%m/%Y}" for key in ("start", "end"))
     st.caption(f"Calculado com {report['observations']} dias de dados, de {start} a {end}.")
-    left, middle, right = st.columns(3)
-    method = left.radio("Método", list(METHODS), format_func=METHODS.get, horizontal=True)
-    confidence = middle.radio(
-        "Confiança", [0.99, 0.95], format_func=lambda c: percent(c, 0), horizontal=True
-    )
-    days = right.radio(
-        "Prazo", [1, 10], format_func=lambda d: "1 dia" if d == 1 else f"{d} dias", horizontal=True
-    )
+    method, confidence, days = choose_case()
     (result,) = pick(report["results"], confidence, days, method)
     show_total(result, report)
     show_classes(result, pick(report["by_class"], confidence, days, method))

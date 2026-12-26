@@ -9,6 +9,7 @@ from pathlib import Path
 import streamlit as st
 
 from client import ApiError, api
+from formatting import METHODS, percent
 from saved import close
 
 EXAMPLE = Path(__file__).with_name("carteira_demo.csv")
@@ -49,6 +50,19 @@ def header(title: str, question: str) -> None:
     """Titulo da tela e a pergunta que ela responde."""
     st.title(title)
     st.caption(question)
+
+
+def choose_case() -> tuple[str, float, int]:
+    """Filtros de metodo, confianca e prazo, em uma linha."""
+    left, middle, right = st.columns(3)
+    method = left.radio("Método", list(METHODS), format_func=METHODS.get, horizontal=True)
+    confidence = middle.radio(
+        "Confiança", [0.99, 0.95], format_func=lambda c: percent(c, 0), horizontal=True
+    )
+    days = right.radio(
+        "Prazo", [1, 10], format_func=lambda d: "1 dia" if d == 1 else f"{d} dias", horizontal=True
+    )
+    return method, confidence, days
 
 
 def needs_portfolio() -> dict | None:
