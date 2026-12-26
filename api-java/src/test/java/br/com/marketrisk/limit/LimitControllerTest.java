@@ -109,6 +109,7 @@ class LimitControllerTest {
     @CsvSource(delimiter = '|', textBlock = """
             "PORTFOLIO"  | "BTC"   | scope
             "historical" | null    | method
+            "historical" | "media" | method
             0.99         | 0.975   | confidence
             0.99         | 99      | confidence
             : 1,         | : 5,    | horizon_days
@@ -119,6 +120,8 @@ class LimitControllerTest {
             1500.50      | "abc"   | amount
             0.75         | 80      | warning_pct
             0.75         | 1       | warning_pct
+            0.75         | 0       | warning_pct
+            0.75         | 0.8001  | warning_pct
             "amount"     | "valor" | valor
             """, quoteCharacter = '\'')
     void explainsInvalidFields(String original, String changed, String field) throws Exception {
@@ -140,6 +143,18 @@ class LimitControllerTest {
         send(post("/api/limits"), body)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail[0]").value(startsWith("corpo invalido")));
+    }
+
+    @Test
+    void aDatabaseFailureIsExplained() throws Exception {
+        jdbc.sql("alter table var_limit rename to fora_do_ar").update();
+        try {
+            mvc.perform(get("/api/limits"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.detail").value("banco de dados indisponivel"));
+        } finally {
+            jdbc.sql("alter table fora_do_ar rename to var_limit").update();
+        }
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String body)

@@ -28,13 +28,13 @@ jobs:
           cache-dependency-path: engine-python/pyproject.toml
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest -q
+      - run: pytest -q --cov
       - name: Interface
         working-directory: ui
         run: |
           pip install -r requirements.txt
           ruff check --config ../engine-python/pyproject.toml .
-          pytest -q
+          pytest -q --cov
 
   java:
     runs-on: ubuntu-latest

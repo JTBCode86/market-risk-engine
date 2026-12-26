@@ -245,9 +245,11 @@ São mais de 800 testes automatizados, que rodam em cada pull request.
 
 | Parte | O que é testado | Como rodar, a partir da pasta |
 |---|---|---|
-| `engine-python/` | fórmulas, fontes de dados e API de cálculo | `pip install -e ".[dev]"`, `ruff check .` e `pytest` |
+| `engine-python/` | fórmulas, fontes de dados e API de cálculo | `pip install -e ".[dev]"`, `ruff check .` e `pytest --cov` |
 | `api-java/` | rotas, limites, banco, S3 e fila | `mvn verify`, com o JDK 21 |
-| `ui/` | todas as telas, com uma API falsa | `pip install -r requirements.txt pytest` e `pytest` |
+| `ui/` | todas as telas, com uma API falsa | `pip install -r requirements.txt pytest pytest-cov` e `pytest --cov` |
+
+**Cobertura mínima de 95%:** o CI recusa o pull request se o motor, a API ou a interface ficar abaixo disso. Contam as linhas e os desvios, que são os caminhos de cada decisão. A cobertura mostra que o código foi executado nos testes, e não que o resultado está certo; por isso existe a validação abaixo.
 
 Além deles, o CI:
 

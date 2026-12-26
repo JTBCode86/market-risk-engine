@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "pandas", "scipy", "fastapi", "uvicorn", "openpyxl", "reportlab"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "httpx", "pypdf"]
+dev = ["pytest", "pytest-cov", "ruff", "httpx", "pypdf"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -23,3 +23,13 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# valem com `pytest --cov`; linhas e desvios contam juntos
+[tool.coverage.run]
+source = ["market_risk_engine"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+skip_covered = true
+show_missing = true

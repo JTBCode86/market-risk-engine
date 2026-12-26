@@ -109,8 +109,22 @@ class SavedPortfolioControllerTest {
         send(post(URL), null, "x", null).andExpect(status().isUnprocessableEntity());
         send(post(URL), "a".repeat(61), "x", null).andExpect(status().isUnprocessableEntity());
         send(post(URL), "A", null, null).andExpect(status().isUnprocessableEntity());
+        send(post(URL), "A", "x".repeat(5_000_001), null)
+                .andExpect(status().isUnprocessableEntity());
         send(post(URL), "A", "x", "p".repeat(5_000_001)).andExpect(status().isUnprocessableEntity());
         verify(engine, never()).post(any(), any());
+    }
+
+    @Test
+    void aDatabaseFailureIsExplained() throws Exception {
+        jdbc.sql("alter table saved_portfolio rename to fora_do_ar").update();
+        try {
+            mvc.perform(get("/api/portfolios"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.detail").value("banco de dados indisponivel"));
+        } finally {
+            jdbc.sql("alter table fora_do_ar rename to saved_portfolio").update();
+        }
     }
 
     private long create(String name, String csv, String prices) throws Exception {

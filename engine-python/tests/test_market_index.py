@@ -2,6 +2,7 @@ import io
 import os
 import zipfile
 from datetime import date, timedelta
+from urllib.error import HTTPError, URLError
 
 import numpy as np
 import pandas as pd
@@ -196,3 +197,37 @@ def test_downloads_wait_the_interval_the_site_asks_for(tmp_path, monkeypatch):
     monkeypatch.setattr(market_index.time, "sleep", waits.append)
     MarketIndexProvider(tmp_path, Site()).refresh(NOV, DEC)
     assert waits == [pytest.approx(10, abs=0.5)] * 2
+
+
+@pytest.mark.parametrize(
+    "failure", [HTTPError("u", 500, "erro", None, None), URLError("sem rede"), TimeoutError()]
+)
+def test_download_failures_are_reported(monkeypatch, failure):
+    def urlopen(url, timeout):
+        raise failure
+
+    monkeypatch.setattr(market_index, "urlopen", urlopen)
+    with pytest.raises(CvmSourceError, match="falha ao baixar"):
+        market_index._download("https://exemplo/a.zip")
+
+
+def test_download_returns_the_file_or_nothing_when_it_is_not_published(monkeypatch):
+    monkeypatch.setattr(market_index, "urlopen", lambda url, timeout: io.BytesIO(url.encode()))
+    assert market_index._download("https://exemplo/a.zip").startswith(b"https://exemplo/")
+
+    def urlopen(url, timeout):
+        raise HTTPError(url, 404, "nao existe", None, None)
+
+    monkeypatch.setattr(market_index, "urlopen", urlopen)
+    assert market_index._download("https://exemplo/a.zip") is None
+
+
+@pytest.mark.parametrize("content", [b"nao e zip", _zip("outro.csv", "")])
+def test_an_unexpected_fund_register_is_reported(content):
+    with pytest.raises(CvmSourceError, match="cadastro inesperado"):
+        parse_funds(content)
+
+
+def test_a_missing_fund_register_is_reported(tmp_path):
+    with pytest.raises(CvmSourceError, match="cadastro de fundos da CVM nao encontrado"):
+        MarketIndexProvider(tmp_path, lambda url: None, pause=0).refresh(NOV, DEC)
