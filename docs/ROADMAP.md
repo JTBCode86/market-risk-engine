@@ -108,6 +108,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Cobertura de testes mínima de 95% exigida no CI, no motor, na API e na interface
 - [x] Custo de liquidez no cálculo (liquidity.py): colunas `bid` e `ask` na carteira, spread do Tesouro Direto e `with_liquidity` no `POST /portfolio/var`
 - [x] Custo de liquidez na tela de VaR, nos relatórios em PDF e Excel e na carteira de exemplo
+- [x] Logotipo no painel lateral, na aba do navegador e no README
 - [x] Versão 1.0.0: CHANGELOG.md e imagens com o número da versão, a partir da tag do release
 
 ---
