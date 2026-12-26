@@ -13,7 +13,7 @@ O sistema roda inteiro no seu computador, com fontes de dados gratuitas.
 
 > **Projeto educacional.** Os resultados são estimativas e não são recomendação de investimento.
 
-## O problema
+## O problema que ele resolve
 
 Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma acompanhar quanto ganhou, mas não quanto pode perder. Cada classe reage a coisas diferentes, como bolsa, juros, inflação e crédito, e somar os riscos de cabeça não funciona.
 
@@ -453,7 +453,7 @@ Este projeto foi desenvolvido com apoio intenso de IA, e isso fica registrado aq
 **Cuidados**
 
 - **A `main` é protegida:** as mudanças passam por um pull request, com testes, lint e análise de segurança.
-- **Os números são conferidos com fontes externas**, como os preços oficiais do Tesouro, e não só com testes escritos pela própria IA.
+- **Parte dos números foi conferida com fontes externas**, como os preços oficiais do Tesouro e o Ibovespa publicado pelo Banco Central, e não só com testes escritos pela própria IA.
 - **As limitações de cada cálculo estão escritas** junto da explicação dele.
 - **A participação da IA é rastreável:** a maioria dos commits feitos com ela traz a linha `Co-authored-by`.
 
