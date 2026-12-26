@@ -100,6 +100,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Relatórios no S3 simulado: gerar, listar, baixar e apagar em `/api/reports` e na tela Relatórios; primeiro uso real do LocalStack
 - [x] CSV do Excel em português na carteira e nos preços (csv_table.py): ponto e vírgula, vírgula nos decimais e datas DD/MM/AAAA
 - [x] Carteiras salvas com nome no PostgreSQL (`/api/portfolios`), abertas pelo painel lateral
+- [x] Posições montadas e editadas na tela Carteira, com opção de desfazer e de baixar o CSV
 
 ---
 

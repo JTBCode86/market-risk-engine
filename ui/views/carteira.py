@@ -2,6 +2,7 @@ import streamlit as st
 
 from calculation import EXAMPLE, excel_example, header, needs_portfolio
 from charts import value_bars
+from editor import show_actions, show_editor, start
 from formatting import number
 from portfolio import class_table, positions_table
 from saved import show_message, show_storage
@@ -61,9 +62,12 @@ def show(summary: dict) -> None:
 
 header("Carteira", "O que você tem e quanto vale cada parte.")
 show_message()
-portfolio = needs_portfolio()
-if portfolio:
+if "editing" in st.session_state:
+    show_editor()
+elif portfolio := needs_portfolio():
     show_storage(portfolio)
+    show_actions(portfolio["summary"]["items"])
     show(portfolio["summary"])
 else:
+    st.button("Montar carteira na tela", icon=":material/edit:", on_click=start, args=([],))
     file_format()

@@ -53,6 +53,7 @@ def show_opened(record: dict) -> None:
     payload = {"csv": record["csv"]}
     if record["prices_csv"] is not None:
         payload["prices_csv"] = record["prices_csv"]
+    drop_opened()
     st.session_state["opened"] = {"id": record["id"], "name": record["name"], "payload": payload}
     st.session_state["name"] = record["name"]
     # campos novos descartam os arquivos enviados antes
@@ -68,7 +69,9 @@ def close() -> None:
 
 
 def drop_opened() -> None:
-    st.session_state.pop("opened", None)
+    """A edicao na tela e da carteira que sai, e vai junto."""
+    for key in ("opened", "editing", "edited"):
+        st.session_state.pop(key, None)
 
 
 def opened_id() -> int | None:

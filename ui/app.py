@@ -1,6 +1,6 @@
 """Entrada da interface: painel lateral, comum a todas as telas, menu e atalhos entre elas.
 
-O que fica na sessao esta em `calculation.py`. As telas de stress e backtesting guardam tambem
+O que fica na sessao esta em `calculation.py`, `saved.py` e `editor.py`. As telas de stress e backtesting guardam tambem
 `stress` e `backtest`.
 """
 
@@ -49,6 +49,8 @@ def sidebar() -> None:
     opened = st.session_state.get("opened")
     try:
         payload = dict(opened["payload"]) if opened else {"csv": read_text(portfolio_file)}
+        if "edited" in st.session_state:
+            payload["csv"] = st.session_state["edited"]
         if prices_file is not None:
             payload["prices_csv"] = read_text(prices_file)
     except UnicodeDecodeError:
