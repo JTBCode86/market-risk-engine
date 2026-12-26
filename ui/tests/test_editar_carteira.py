@@ -55,6 +55,11 @@ def test_the_table_becomes_the_csv_the_api_reads():
     assert float(bond["rate"]) == 1.1 and float(bond["spread"]) == 0.015
 
 
+def test_editing_keeps_the_bid_and_the_ask():
+    (row,) = rows_of(to_csv(to_table([position(bid=123.4, ask=123.5)])))
+    assert (float(row["bid"]), float(row["ask"])) == (123.4, 123.5)
+
+
 def test_the_download_opens_in_the_brazilian_excel():
     text = excel_file([position(), BOND]).decode("utf-8-sig")
     assert text.startswith("asset_type;ticker;quantity;price;")

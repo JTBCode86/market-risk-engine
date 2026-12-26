@@ -42,6 +42,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
   - [VaR Monte Carlo](#var-monte-carlo)
   - [VaR por classe](#var-por-classe)
   - [Contribuição de cada posição](#contribuição-de-cada-posição)
+  - [Custo de liquidez](#custo-de-liquidez)
   - [Renda fixa](#renda-fixa)
   - [Crédito privado](#crédito-privado)
   - [Opções](#opções)
@@ -320,6 +321,27 @@ A lista `contributions` do `POST /portfolio/var` mostra quais posições pesam n
 - `marginal`: quanto o VaR muda, em R$, para cada R$ 1 a mais comprado naquela posição. Vale para mudanças pequenas.
 
 O cálculo existe para os métodos paramétrico e Monte Carlo. No histórico, um ano tem poucos dias muito ruins para dividir o risco por posição com confiança. No Monte Carlo, a divisão é uma estimativa: em um teste com muita proteção entre as posições, o erro típico chegou a 3% do VaR.
+
+### Custo de liquidez
+
+O VaR mede quanto o preço pode cair, mas não quanto custa sair. Na bolsa há dois preços ao mesmo tempo: o **bid**, a melhor oferta de quem quer comprar, e o **ask**, a de quem quer vender. Quem precisa vender recebe o bid.
+
+> Você tem 1.000 ações a R$ 10,00, com bid de R$ 9,90 e ask de R$ 10,10. Vender agora rende R$ 0,10 a menos por ação: um custo de R$ 100. Se o VaR for de R$ 300, o VaR com liquidez é de R$ 400.
+
+Informe os dois preços nas colunas opcionais `bid` e `ask` da carteira, do mesmo momento de `price`. No `POST /portfolio/var`:
+
+- `liquidity.items`: o spread de cada posição, `(ask - bid)` dividido pelo preço do meio, e o custo de sair em R$. Uma posição vendida é recomprada no ask;
+- `liquidity.cost`: a soma dos custos conhecidos;
+- `liquidity.coverage`: a parte da carteira que tem cotação, de 0 a 1;
+- `with_liquidity`, em cada item de `results`: o VaR mais o custo de sair. O VaR em si não muda, e os limites continuam a usá-lo.
+
+**Títulos públicos:** o spread vem dos preços de compra e de venda do Tesouro Direto, mas o custo é zero. O preço de referência deles já é o de venda, o que você receberia, e somar o spread contaria duas vezes. Se o seu `price` não for o de venda, informe `bid` e `ask`.
+
+Limites:
+
+- **Sem cotação, o custo é desconhecido, e não zero.** Com `coverage` abaixo de 1, o VaR com liquidez está incompleto.
+- O spread é o do momento informado. Em uma crise, ele costuma aumentar.
+- O tamanho da posição não entra: vender muito de uma vez pode custar mais que o spread.
 
 ### Renda fixa
 

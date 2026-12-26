@@ -24,6 +24,8 @@ COLUMNS = {
     "coupon_months": "Juros a cada (meses)",
     "amortization": "Amortização",
     "exercise_style": "Exercício",
+    "bid": "Bid (R$)",
+    "ask": "Ask (R$)",
 }
 FORMATS = {
     "Quantidade": lambda value: number(value, 0 if value == int(value) else 4),
@@ -35,6 +37,8 @@ FORMATS = {
     "Strike (R$)": number,
     "Preço do objeto (R$)": number,
     "Saldo devedor (R$)": number,
+    "Bid (R$)": number,
+    "Ask (R$)": number,
     "Juros a cada (meses)": lambda value: number(value, 0),
 }
 

@@ -27,6 +27,7 @@ from market_risk_engine.fixed_income import (
 )
 from market_risk_engine.greeks import OptionItem
 from market_risk_engine.index_data import IndexProvider
+from market_risk_engine.liquidity import LiquidityReport, liquidity_report
 from market_risk_engine.market_history import (
     DailyPnl,
     MarketHistory,
@@ -76,6 +77,8 @@ class VarItem:
     cvar_pct: float
     market_cvar: float
     """Parte de `cvar` sem o spread de credito, como `market_amount`."""
+    with_liquidity: float | None
+    """`amount` mais o custo de sair; nulo sem cotacoes, e parcial se `liquidity.coverage` < 1."""
 
 
 @dataclass(frozen=True)
@@ -138,6 +141,8 @@ class VarReport:
     option_var: list[OptionVarItem]
     daily: list[DailyPnl]
     """Os dias do VaR historico de 1 dia: `market_amount` e `market_cvar` saem deles."""
+    liquidity: LiquidityReport
+    """Custo de encerrar as posicoes pelos precos de compra e de venda."""
 
 
 def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) -> VarReport:
@@ -146,6 +151,7 @@ def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) 
     market = load_history(portfolio, sources, end - timedelta(days=LOOKBACK_DAYS), end)
     returns = market.returns
     gross = float(exposure.abs().sum())
+    liquidity = liquidity_report(portfolio, sources.curves, end)
     results = []
     # na aproximacao linear, as variacoes das opcoes sao as mesmas em qualquer prazo
     by_delta = market.changes(None)
@@ -182,6 +188,9 @@ def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) 
                         cvar=cvar,
                         cvar_pct=cvar / gross,
                         market_cvar=var.cvar,
+                        with_liquidity=(
+                            None if liquidity.cost is None else total + liquidity.cost
+                        ),
                     )
                 )
     daily = by_method["historical"][1][list(exposure.index)] @ exposure
@@ -205,6 +214,7 @@ def compute_var_report(portfolio: Portfolio, sources: MarketSources, end: date) 
         options=market.option_items,
         option_var=_option_var(portfolio, by_delta, results) if market.options else [],
         daily=[DailyPnl(d.date(), float(pnl)) for d, pnl in daily.items()],
+        liquidity=liquidity,
     )
 
 

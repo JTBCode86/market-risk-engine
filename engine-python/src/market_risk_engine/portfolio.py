@@ -68,6 +68,9 @@ class Position(BaseModel):
     rating: str | None = None
     # spread de mercado sobre a curva (0.015 = 1,5% ao ano)
     spread: float | None = Field(default=None, gt=-0.1, le=1)
+    # melhores ofertas de compra e de venda no momento de `price`
+    bid: float | None = Field(default=None, gt=0)
+    ask: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def check_required_fields(self) -> Position:
@@ -86,6 +89,10 @@ class Position(BaseModel):
         missing = [name for name, value in required.items() if value is None]
         if missing:
             raise ValueError(f"{self.asset_type.value} exige: {', '.join(missing)}")
+        if (self.bid is None) != (self.ask is None):
+            raise ValueError("informe bid e ask juntos")
+        if self.bid is not None and self.bid > self.ask:
+            raise ValueError("bid maior que ask: o preco de compra e o menor dos dois")
         return self
 
     @computed_field
@@ -98,6 +105,7 @@ class Position(BaseModel):
 REQUIRED_COLUMNS = ("asset_type", "ticker", "quantity", "price")
 NUMBER_COLUMNS = {
     "quantity", "price", "rate", "strike", "underlying_price", "nominal", "coupon_months", "spread",
+    "bid", "ask",
 }  # fmt: skip
 
 

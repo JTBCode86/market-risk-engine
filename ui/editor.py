@@ -15,7 +15,10 @@ from portfolio import COLUMNS
 
 FIELDS = {name: label for name, label in COLUMNS.items() if name != "market_value"}
 PERCENTS = ("rate", "spread")
-NUMBERS = ("quantity", "price", "strike", "underlying_price", "nominal", "coupon_months", *PERCENTS)
+NUMBERS = (
+    "quantity", "price", "strike", "underlying_price", "nominal", "coupon_months", "bid", "ask",
+    *PERCENTS,
+)  # fmt: skip
 CHOICES = {
     "asset_type": list(CLASSES),
     "index": ["PRE", "CDI", "CDI+", "IPCA"],
@@ -30,6 +33,8 @@ HELP = {
     "index": "Para CDB, LCI, LCA e crédito privado. CDI+ é CDI mais uma taxa.",
     "spread": "Spread de mercado ao ano: 1,5 = 1,5%. Vazio usa as premissas.",
     "coupon_months": "1, 3, 6, 12 ou 0 (só no vencimento).",
+    "bid": "Melhor oferta de compra: por quanto você consegue vender agora.",
+    "ask": "Melhor oferta de venda: por quanto você consegue comprar agora.",
 }
 
 
