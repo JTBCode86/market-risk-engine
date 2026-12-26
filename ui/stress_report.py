@@ -56,6 +56,53 @@ def shocks_view(scenarios: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def beta_view(scenarios: list[dict]) -> Styler:
+    """O resultado com o mesmo choque para todas as acoes e com o beta de cada uma."""
+    rows = []
+    for item in scenarios:
+        same, by_beta = item["pnl"], item["with_beta"]["pnl"]
+        rows.append(
+            {
+                "Cenário": SCENARIOS.get(item["scenario"]["name"], item["scenario"]["name"]),
+                "Igual para todas (R$)": same,
+                "Pelo beta (R$)": by_beta,
+                "Diferença (R$)": by_beta - same,
+            }
+        )
+    table = pd.DataFrame(rows)
+    return table.style.format(number, subset=list(table.columns[1:]))
+
+
+def stock_betas(betas: list[dict], crisis: float) -> Styler:
+    """Beta de cada acao e quanto ela se move no cenario em que o mercado se move `crisis`."""
+    move = f"Com o mercado em {percent(crisis)}"
+    table = pd.DataFrame(
+        {
+            "Ação": item["ticker"],
+            "Beta": item["beta"],
+            "Correlação": item["correlation"],
+            move: max(-1.0, crisis * item["beta"]),
+        }
+        for item in betas
+    )
+    return table.style.format({"Beta": number, "Correlação": number, move: percent})
+
+
+def beta_note(betas: list[dict]) -> str:
+    markets = {item["market"] for item in betas}
+    notes = []
+    if "funds" in markets:
+        notes.append(
+            "O mercado é a mediana dos fundos que copiam o Ibovespa, calculada com dados abertos "
+            "da [CVM](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario) (licença ODbL)."
+        )
+    if "demo" in markets:
+        notes.append("Os tickers DEMO seguem um mercado fictício.")
+    start = min(date.fromisoformat(item["start"]) for item in betas)
+    end = max(date.fromisoformat(item["end"]) for item in betas)
+    return " ".join([*notes, f"Período: {start:%d/%m/%Y} a {end:%d/%m/%Y}."])
+
+
 def class_view(items: list[dict], names: list[str], title: str) -> Styler:
     """Resultado de cada classe, uma linha por cenario ou dia."""
     rows = [

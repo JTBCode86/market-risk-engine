@@ -3,6 +3,9 @@
 Sao tres fontes: cenarios padrao, cenarios do usuario e os piores dias do ultimo ano. Cada cenario
 aplica todos os choques de uma vez, na data de hoje, e recalcula titulos, credito e opcoes. Nao ha
 probabilidade associada: o resultado complementa o VaR.
+
+O choque de acoes vale igual para todas e, em um segundo resultado, multiplicado pelo beta de cada
+uma: quanto ela acompanhou o mercado no ultimo ano.
 """
 
 from __future__ import annotations
@@ -11,17 +14,21 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from datetime import date, timedelta
 from io import StringIO
+from typing import Literal
 
 import numpy as np
 import pandas as pd
 
 from market_risk_engine.curve_data import CurveSet
+from market_risk_engine.market_data import DemoPriceProvider, PriceRouter
 from market_risk_engine.market_history import (
+    MIN_PRICES,
     MarketHistory,
     MarketSources,
     load_history,
     option_rate,
 )
+from market_risk_engine.market_index import MarketIndexUnavailable
 from market_risk_engine.option_var import full_change
 from market_risk_engine.portfolio import AssetType, Portfolio
 from market_risk_engine.portfolio_var import exposure_key, exposures
@@ -77,6 +84,29 @@ class ClassPnl:
 
 
 @dataclass(frozen=True)
+class StockBeta:
+    """Quanto a acao se move, em media, quando o mercado se move 1%."""
+
+    ticker: str
+    beta: float
+    correlation: float
+    """Perto de zero, a acao quase nao segue o mercado, e o beta diz pouco."""
+    market: Literal["funds", "demo"]
+    """Fundos que copiam o Ibovespa (CVM) ou, nos tickers DEMO, um mercado ficticio."""
+    start: date
+    end: date
+
+
+@dataclass(frozen=True)
+class BetaPnl:
+    """O cenario com o choque de acoes multiplicado pelo beta de cada uma."""
+
+    pnl: float
+    pct: float
+    by_class: list[ClassPnl]
+
+
+@dataclass(frozen=True)
 class StressItem:
     scenario: StressScenario
     pnl: float
@@ -84,6 +114,8 @@ class StressItem:
     pct: float
     """Sobre a exposicao bruta."""
     by_class: list[ClassPnl]
+    with_beta: BetaPnl | None
+    """Vazio quando nao ha betas."""
 
 
 @dataclass(frozen=True)
@@ -104,6 +136,10 @@ class StressReport:
     scenarios: list[StressItem]
     worst_days: list[WorstDay]
     """Do pior para o melhor; so dias de perda."""
+    betas: list[StockBeta]
+    """Das acoes da carteira e das que servem de base para opcoes."""
+    beta_problem: str | None
+    """Por que o resultado com beta nao saiu; vazio tambem se a carteira nao tem acoes."""
 
 
 def compute_stress(
@@ -114,11 +150,25 @@ def compute_stress(
     gross = float(exposures(portfolio).abs().sum())
     market = load_history(portfolio, sources, end - timedelta(days=LOOKBACK_DAYS), end)
 
+    betas, problem = [], None
+    try:
+        betas = _stock_betas(portfolio, sources, market)
+    except (MarketIndexUnavailable, ValueError) as exc:
+        # o resultado sem beta nao depende do indice
+        problem = str(exc)
+    factors = {b.ticker: b.beta for b in betas}
+
     items = []
     for scenario in scenarios:
         by_class = _by_class(portfolio, scenario_changes(portfolio, market, scenario))
         pnl = sum(c.pnl for c in by_class)
-        items.append(StressItem(scenario, pnl, pnl / gross, by_class))
+        with_beta = None
+        if factors:
+            changes = scenario_changes(portfolio, market, scenario, factors)
+            beta_class = _by_class(portfolio, changes)
+            beta_pnl = sum(c.pnl for c in beta_class)
+            with_beta = BetaPnl(beta_pnl, beta_pnl / gross, beta_class)
+        items.append(StressItem(scenario, pnl, pnl / gross, by_class, with_beta))
 
     worst = []
     changes = market.changes(1)
@@ -134,16 +184,80 @@ def compute_stress(
         end=changes.index[-1].date(),
         scenarios=items,
         worst_days=worst,
+        betas=betas,
+        beta_problem=problem,
     )
 
 
+def _stock_betas(
+    portfolio: Portfolio, sources: MarketSources, market: MarketHistory
+) -> list[StockBeta]:
+    funds = _funds(portfolio)
+    tickers = [t for t in market.prices.columns if t not in funds]
+    if not tickers:
+        return []
+    first, last = market.prices.index[0].date(), market.prices.index[-1].date()
+    origins = sources.prices.origins(tickers) if isinstance(sources.prices, PriceRouter) else {}
+    # ticker DEMO com precos no CSV do usuario segue o mercado de verdade
+    demo = {t for t in tickers if origins.get(t) == "demo"}
+    levels = {}
+    if demo:
+        levels["demo"] = DemoPriceProvider().market_levels(first, last)
+    if len(demo) < len(tickers):
+        levels["funds"] = sources.market_index.get_levels(first, last)
+    return [
+        _stock_beta(ticker, market.prices[ticker], name, levels[name])
+        for ticker in tickers
+        for name in ["demo" if ticker in demo else "funds"]
+    ]
+
+
+def _stock_beta(ticker: str, prices: pd.Series, name: str, levels: pd.Series) -> StockBeta:
+    # nas datas comuns, para que cada variacao cubra o mesmo periodo nos dois
+    both = pd.concat([prices, levels], axis=1, keys=["stock", "market"], join="inner").dropna()
+    if len(both) < MIN_PRICES:
+        raise ValueError(
+            f"sem beta: {ticker} e o indice de mercado tem so {len(both)} datas em comum "
+            f"(minimo {MIN_PRICES})"
+        )
+    returns = both.pct_change().iloc[1:]
+    beta = returns["stock"].cov(returns["market"]) / returns["market"].var()
+    # preco parado no periodo todo: beta zero, e a correlacao nao existe
+    correlation = returns["stock"].corr(returns["market"]) if returns["stock"].std() > 0 else 0.0
+    return StockBeta(
+        ticker,
+        float(beta),
+        float(correlation),
+        name,
+        both.index[0].date(),
+        both.index[-1].date(),
+    )
+
+
+def _funds(portfolio: Portfolio) -> set[str]:
+    return {p.ticker for p in portfolio.positions if p.asset_type is AssetType.FII}
+
+
 def scenario_changes(
-    portfolio: Portfolio, market: MarketHistory, scenario: StressScenario
+    portfolio: Portfolio,
+    market: MarketHistory,
+    scenario: StressScenario,
+    betas: Mapping[str, float] | None = None,
 ) -> dict[str, float]:
-    """Variacao relativa de cada posicao (chave `exposure_key`) no cenario."""
-    funds = {p.ticker for p in portfolio.positions if p.asset_type is AssetType.FII}
+    """Variacao relativa de cada posicao (chave `exposure_key`) no cenario.
+
+    Com `betas`, o choque de acoes e multiplicado pelo de cada uma; o de FIIs nao muda.
+    """
+    funds = _funds(portfolio)
+
+    def spot_change(ticker: str) -> float:
+        if ticker in funds:
+            return scenario.funds
+        # um beta alto nao leva o preco abaixo de zero
+        return max(-1.0, scenario.stocks * (betas[ticker] if betas else 1.0))
+
     changes = {
-        exposure_key(p): scenario.funds if p.asset_type is AssetType.FII else scenario.stocks
+        exposure_key(p): spot_change(p.ticker)
         for p in portfolio.positions
         if p.asset_type in (AssetType.ACAO, AssetType.FII)
     }
@@ -158,7 +272,7 @@ def scenario_changes(
     changes |= {key: change(shocked) for key, change in market.rate_changes.items()}
     changes |= {h.key: h.relative_change(shocked, scenario.spread) for h in market.credit}
     for key, held in market.options.items():
-        spot = scenario.funds if held.item.underlying in funds else scenario.stocks
+        spot = spot_change(held.item.underlying)
         rate = option_rate(held, shocked)
         changes[key] = float(full_change(held, spot, rate, 1 + scenario.volatility))
     return changes

@@ -2,13 +2,14 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from test_cvm_data import GOOD
 from test_index_data import FakeSources
 from test_indicators import FakeIndicators
+from test_market_index import Site
 from test_treasury_curves import QUOTES, WED, Fetch
 
 from market_risk_engine import api, cache, preload
@@ -16,6 +17,7 @@ from market_risk_engine.curve_data import CurveSourceError
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
 from market_risk_engine.indicators import IndicatorProvider
+from market_risk_engine.market_index import MarketIndexProvider, _months
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
 DAY = date(2026, 12, 23)
@@ -153,6 +155,7 @@ def test_cvm_remembers_that_a_month_is_not_published(tmp_path, clock):
 def test_preload_fills_every_cache_and_later_requests_download_nothing(tmp_path):
     fetch, sources, months = Fetch({WED: QUOTES}), FakeSources(), []
     indicators = FakeIndicators()
+    site = Site(_months(DAY - timedelta(days=365), DAY))
 
     def cvm(month):
         months.append(month)
@@ -163,14 +166,17 @@ def test_preload_fills_every_cache_and_later_requests_download_nothing(tmp_path)
         IndexProvider(tmp_path, sources),
         CvmPriceProvider(tmp_path, cvm),
         IndicatorProvider(tmp_path, indicators),
+        MarketIndexProvider(tmp_path, site, pause=0),
     )
     preload.preload(*providers, DAY)
-    before = (fetch.calls, len(sources.urls), len(months), len(indicators.urls))
+    before = (fetch.calls, len(sources.urls), len(months), len(indicators.urls), len(site.asked))
     assert min(before) > 0
+    assert len(site.asked) == 14
     preload.preload(*providers, DAY)
     providers[1].ntnb_vna(WED)
     providers[1].lft_vna(WED)
-    assert (fetch.calls, len(sources.urls), len(months), len(indicators.urls)) == before
+    after = (fetch.calls, len(sources.urls), len(months), len(indicators.urls), len(site.asked))
+    assert after == before
 
 
 def test_preload_continues_after_a_failure(tmp_path, caplog):
@@ -181,6 +187,7 @@ def test_preload_continues_after_a_failure(tmp_path, caplog):
         IndexProvider(tmp_path, sources),
         CvmPriceProvider(tmp_path, lambda month: GOOD),
         IndicatorProvider(tmp_path, FakeIndicators()),
+        MarketIndexProvider(tmp_path, Site([DAY.replace(day=1)]), pause=0),
         DAY,
     )
     assert "Tesouro fora do ar" in caplog.text

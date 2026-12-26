@@ -202,7 +202,9 @@ st.subheader("De onde vêm os dados")
 text(
     "Só de fontes gratuitas: juros do [Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/"
     "dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto), inflação e CDI do IBGE e do Banco "
-    "Central, e preços de debêntures da [CVM](https://dados.cvm.gov.br/dataset/fi-doc-cda). Os "
+    "Central, e, da CVM, preços de [debêntures](https://dados.cvm.gov.br/dataset/fi-doc-cda) e "
+    "cotas dos [fundos que copiam o Ibovespa](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario), "
+    "usadas no beta das ações. Os "
     "dados do Tesouro e da CVM são abertos, com licença ODbL. Os preços de ações e FIIs vêm do seu "
     "arquivo ou da sua chave da EODHD; os da carteira de exemplo são fictícios."
 )
