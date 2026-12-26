@@ -1,0 +1,10 @@
+# valem com `pytest --cov`; linhas e desvios contam juntos
+[run]
+source = .
+omit = tests/*
+branch = true
+
+[report]
+fail_under = 95
+skip_covered = true
+show_missing = true

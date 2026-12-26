@@ -2,9 +2,11 @@ import io
 import os
 import zipfile
 from datetime import date
+from urllib.error import HTTPError, URLError
 
 import pytest
 
+from market_risk_engine import cvm_data
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError, parse_holdings
 
 NOV = date(2026, 11, 1)
@@ -106,3 +108,26 @@ def test_failure_without_cache_is_raised(tmp_path):
 
     with pytest.raises(CvmSourceError, match="fora do ar"):
         CvmPriceProvider(tmp_path, fetch).get_prices(date(2026, 12, 23))
+
+
+@pytest.mark.parametrize(
+    "failure", [HTTPError("u", 500, "erro", None, None), URLError("sem rede"), TimeoutError()]
+)
+def test_download_failures_are_reported(monkeypatch, failure):
+    def urlopen(url, timeout):
+        raise failure
+
+    monkeypatch.setattr(cvm_data, "urlopen", urlopen)
+    with pytest.raises(CvmSourceError, match="falha ao baixar"):
+        cvm_data._download(NOV)
+
+
+def test_download_returns_the_file_or_nothing_when_it_is_not_published(monkeypatch):
+    monkeypatch.setattr(cvm_data, "urlopen", lambda url, timeout: io.BytesIO(url.encode()))
+    assert cvm_data._download(NOV).startswith(b"https://dados.cvm.gov.br/")
+
+    def urlopen(url, timeout):
+        raise HTTPError(url, 404, "nao existe", None, None)
+
+    monkeypatch.setattr(cvm_data, "urlopen", urlopen)
+    assert cvm_data._download(NOV) is None

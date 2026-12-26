@@ -105,6 +105,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Relatórios gerados em segundo plano: pedidos em uma fila SQS simulada, com novas tentativas, fila de falhas e a situação de cada um na tela
 - [x] Stress pelo beta: cada ação cai conforme acompanha o mercado, medido pelos fundos que copiam o Ibovespa (CVM)
 - [x] README reorganizado, com GIFs de uso; telas e rotas da API em docs/REFERENCIA.md
+- [x] Cobertura de testes mínima de 95% exigida no CI, no motor, na API e na interface
 
 ---
 

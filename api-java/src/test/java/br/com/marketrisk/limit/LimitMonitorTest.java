@@ -1,6 +1,7 @@
 package br.com.marketrisk.limit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
@@ -122,6 +124,12 @@ class LimitMonitorTest {
         when(limits.findAll()).thenReturn(List.of(
                 limit(1, "PORTFOLIO", 1, "100"), limit(2, "ACAO", 10, "100")));
         assertThat(check().path("status").asText()).isEqualTo("UNAVAILABLE");
+    }
+
+    @Test
+    void refusesAResultThatIsNotAReport() {
+        assertThatThrownBy(() -> monitor.addTo("[]".getBytes(StandardCharsets.UTF_8), "A"))
+                .isInstanceOf(IOException.class);
     }
 
     private JsonNode check() throws Exception {

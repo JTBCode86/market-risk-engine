@@ -55,6 +55,19 @@ class ReportWorkerLoopTest {
     }
 
     @Test
+    void stoppingNeverHangs() {
+        var loop = new ReportWorkerLoop(mock(ReportWorker.class));
+        loop.stop();
+        assertThat(loop.isRunning()).isFalse();
+        loop.start();
+        // quem encerra a aplicacao foi interrompido: sai logo, e o aviso continua valendo
+        Thread.currentThread().interrupt();
+        loop.stop();
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(loop.isRunning()).isFalse();
+    }
+
+    @Test
     void aFailureDoesNotStopItAndThePauseEndsWithTheApplication() {
         ReportWorker worker = mock(ReportWorker.class);
         doThrow(new IllegalStateException("fora do ar")).when(worker).poll();

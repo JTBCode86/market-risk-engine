@@ -1,6 +1,7 @@
 package br.com.marketrisk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
@@ -191,6 +192,57 @@ class ReportControllerTest {
         assertThat(sqs.hidden).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "nada", "{}", "{\"detail\":\" \"}", "{\"detail\":[{\"loc\":1}]}"})
+    void aFailureWithoutAReasonStillSaysSomething(String body) throws Exception {
+        when(engine.postSlow(any(), any()))
+                .thenReturn(ResponseEntity.unprocessableEntity().body(body.getBytes()));
+        create("pdf", "x");
+        worker.poll();
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[0].error").value("erro no servico de calculo"));
+    }
+
+    @Test
+    void anUnreadableRequestEndsAsFailed() throws Exception {
+        String id = create("pdf", "x");
+        jdbc.sql("update report_request set payload = 'nada'").update();
+        for (int i = 0; i < ReportWorker.MAX_ATTEMPTS; i++) {
+            assertThatThrownBy(worker::poll).isInstanceOf(IllegalStateException.class);
+            // a fila entrega de novo o que nao foi apagado
+            sqs.waiting.add(id);
+        }
+        worker.recover(Instant.now().plus(ReportWorker.STUCK_AFTER).plus(Duration.ofSeconds(5)));
+        verify(engine, never()).postSlow(any(), any());
+        mvc.perform(get(URL)).andExpect(jsonPath("$[0].status").value("FAILED"));
+    }
+
+    @Test
+    void aRetryWithoutTheQueueStaysFailed() throws Exception {
+        when(engine.postSlow(any(), any()))
+                .thenReturn(EngineClient.error(HttpStatus.UNPROCESSABLE_ENTITY, "linha 2"));
+        String id = create("pdf", "x");
+        worker.poll();
+        sqs.down = true;
+        mvc.perform(post(URL + "/" + id + "/retry")).andExpect(status().isServiceUnavailable());
+        mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[0].error").value("fila de relatorios indisponivel"));
+    }
+
+    @Test
+    void aDatabaseFailureIsNotBlamedOnTheStorage() throws Exception {
+        jdbc.sql("alter table report_request rename to fora_do_ar").update();
+        try {
+            mvc.perform(get(URL))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.detail").value("banco de dados indisponivel"));
+        } finally {
+            jdbc.sql("alter table fora_do_ar rename to report_request").update();
+        }
+    }
+
     @Test
     void aFailureToStoreIsTriedAgain() throws Exception {
         create("pdf", "x");
@@ -268,8 +320,10 @@ class ReportControllerTest {
     void rejectsBadRequests() throws Exception {
         send("word", "x").andExpect(status().isUnprocessableEntity());
         send("pdf", "a".repeat(61)).andExpect(status().isUnprocessableEntity());
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"format\":\"pdf\"}"))
-                .andExpect(status().isUnprocessableEntity());
+        for (String body : new String[] {"{\"format\":\"pdf\"}", "{\"csv\":\"x\"}"}) {
+            mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isUnprocessableEntity());
+        }
         assertThat(requests()).isZero();
     }
 
