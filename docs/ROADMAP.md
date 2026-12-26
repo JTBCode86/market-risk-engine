@@ -106,6 +106,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Stress pelo beta: cada ação cai conforme acompanha o mercado, medido pelos fundos que copiam o Ibovespa (CVM)
 - [x] README reorganizado, com GIFs de uso; telas e rotas da API em docs/REFERENCIA.md
 - [x] Cobertura de testes mínima de 95% exigida no CI, no motor, na API e na interface
+- [x] Custo de liquidez no cálculo (liquidity.py): colunas `bid` e `ask` na carteira, spread do Tesouro Direto e `with_liquidity` no `POST /portfolio/var`
+- [ ] Custo de liquidez nas telas e nos relatórios
 - [x] Versão 1.0.0: CHANGELOG.md e imagens com o número da versão, a partir da tag do release
 
 ---

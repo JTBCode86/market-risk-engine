@@ -2,6 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Próxima versão
+- Custo de liquidez: colunas `bid` e `ask` na carteira e VaR com o custo de sair, pela API.
+
 ## [1.0.0]
 
 Primeira versão. Projeto educacional: os resultados são estimativas, e não recomendação de investimento.

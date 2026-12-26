@@ -10,6 +10,7 @@ UI = Path(__file__).parents[1]
 def position(**changes):
     empty = ["maturity", "rate", "index", "rating", "spread", "option_type", "strike", "underlying"]
     empty += ["underlying_price", "nominal", "coupon_months", "amortization", "exercise_style"]
+    empty += ["bid", "ask"]
     position = {"asset_type": "ACAO", "ticker": "DEMO3", "quantity": 10.0, "price": 123.45}
     return position | dict.fromkeys(empty) | {"market_value": 1234.5} | changes
 

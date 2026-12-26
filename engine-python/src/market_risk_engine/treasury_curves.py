@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import date, timedelta
 from http.client import IncompleteRead
 from pathlib import Path
@@ -44,6 +45,7 @@ _KINDS = {
     "Tesouro Prefixado com Juros Semestrais": BondType.NTN_F,
     "Tesouro IPCA+": BondType.NTN_B_PRINCIPAL,
     "Tesouro IPCA+ com Juros Semestrais": BondType.NTN_B,
+    "Tesouro Selic": BondType.LFT,
 }
 # em cada curva, o titulo sem cupom vem antes: no mesmo vencimento, vale ele
 _CURVES = {
@@ -53,8 +55,17 @@ _CURVES = {
 Quotes = dict[Bond, float]
 
 
+@dataclass(frozen=True)
+class BondQuote:
+    day: date
+    bid: float
+    """O que o Tesouro paga a quem vende: e tambem o preco de referencia do titulo (PU base)."""
+    ask: float
+    """O que o Tesouro cobra de quem compra."""
+
+
 class TreasuryCurveProvider:
-    """Baixa o arquivo do Tesouro e guarda em `cache_dir` so as taxas usadas nas curvas."""
+    """Baixa o arquivo do Tesouro e guarda em `cache_dir` so as taxas e os precos usados."""
 
     def __init__(self, cache_dir: str | Path, fetch: Callable[[], bytes] | None = None):
         self._path = Path(cache_dir) / "tesouro_direto.csv"
@@ -80,9 +91,31 @@ class TreasuryCurveProvider:
             for day in sorted(quotes)
         ]
 
+    def get_quotes(self, day: date) -> dict[Bond, BondQuote]:
+        """Ultimo preco de compra e de venda de cada titulo ate `day`.
+
+        Na vespera dos juros, a compra ja sai sem o cupom e a venda ainda o inclui: esse dia nao
+        serve de comparacao, e vale o anterior.
+        """
+        table = self._table(day)
+        if "bid" not in table:
+            return {}  # guardado por uma versao antiga, com a fonte fora do ar
+        first = (day - timedelta(days=MAX_LOOKBACK_DAYS)).isoformat()
+        table = table[(table["day"] >= first) & (table["day"] <= day.isoformat())]
+        table = table[(table["bid"] > 0) & (table["ask"] >= table["bid"])]
+        # em ordem de dia: fica o ultimo de cada titulo
+        return {
+            Bond(BondType(row.kind), date.fromisoformat(row.maturity)): BondQuote(
+                date.fromisoformat(row.day), float(row.bid), float(row.ask)
+            )
+            for row in table.itertuples()
+        }
+
     def _quotes(self, start: date, end: date) -> dict[date, Quotes]:
         table = self._table(end)
         table = table[(table["day"] >= start.isoformat()) & (table["day"] <= end.isoformat())]
+        # a taxa da LFT e um agio, e nao entra nas curvas
+        table = table[table["kind"] != BondType.LFT.value]
         result: dict[date, Quotes] = {}
         for text, rows in table.groupby("day"):
             day = date.fromisoformat(text)
@@ -107,10 +140,10 @@ class TreasuryCurveProvider:
 
     def _table(self, end: date) -> pd.DataFrame:
         def current() -> bool:
+            if not self._path.exists() or "bid" not in pd.read_csv(self._path, nrows=0):
+                return False
             if is_fresh(self._path, _REFRESH_SECONDS):
                 return True
-            if not self._path.exists():
-                return False
             last = date.fromisoformat(pd.read_csv(self._path, usecols=["day"])["day"].max())
             # sem dia util depois do ultimo guardado, nao ha o que baixar
             following = last + timedelta(days=1)
@@ -125,7 +158,7 @@ class TreasuryCurveProvider:
 
 
 def parse_treasury_file(content: bytes) -> pd.DataFrame:
-    """Taxas de venda (as do PU base) por dia e titulo, em decimal."""
+    """Taxa de venda (a do PU base), em decimal, e os dois precos, por dia e titulo."""
     try:
         rows = pd.read_csv(io.BytesIO(content), sep=";", decimal=",", encoding="latin-1")
         rows = rows[rows["Tipo Titulo"].isin(_KINDS) & (rows["PU Base Manha"] > 0)]
@@ -135,6 +168,8 @@ def parse_treasury_file(content: bytes) -> pd.DataFrame:
                 "kind": rows["Tipo Titulo"].map(lambda name: _KINDS[name].value),
                 "maturity": _iso(rows["Data Vencimento"]),
                 "rate": (rows["Taxa Venda Manha"].astype(float) / 100).round(8),
+                "bid": rows["PU Venda Manha"].astype(float),
+                "ask": rows["PU Compra Manha"].astype(float),
             }
         )
     except (KeyError, TypeError, ValueError) as exc:

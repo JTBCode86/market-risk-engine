@@ -4,6 +4,7 @@ from http.client import IncompleteRead, RemoteDisconnected
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 
+import pandas as pd
 import pytest
 
 from market_risk_engine.bonds import Bond, BondType, price_from_curves, price_from_rate
@@ -11,6 +12,7 @@ from market_risk_engine.curve_data import CurveSourceError
 from market_risk_engine.shocks import historical_scenarios
 from market_risk_engine.treasury_curves import (
     TESOURO_URL,
+    BondQuote,
     TreasuryCurveProvider,
     _download,
     build_curves,
@@ -82,13 +84,16 @@ def test_curves_reproduce_the_quoted_bonds():
         assert price_from_curves(bond, curves, vna=1.0) == pytest.approx(expected, rel=1e-9)
 
 
-def test_file_uses_sell_rate_and_ignores_other_bonds():
+def test_file_uses_sell_rate_and_ignores_bonds_without_price():
     bond = Bond(LTN, date(2028, 1, 1))
     text = HEADER + _row(WED, bond, 0.1345) + _row(WED, Bond(LTN, date(2029, 1, 1)), 0, base="0,0")
     text += "Tesouro Selic;01/03/2029;23/12/2026;0,06;0,07;1;1;20.544,17\n".replace(".", "")
     table = parse_treasury_file(text.encode("latin-1"))
     assert table.to_dict("records") == [
+        {"day": "2026-12-23", "kind": "LFT", "maturity": "2029-03-01", "rate": 0.0007}
+        | {"bid": 1.0, "ask": 1.0},
         {"day": "2026-12-23", "kind": "LTN", "maturity": "2028-01-01", "rate": 0.1345}
+        | {"bid": 1.0, "ask": 1.0},
     ]
 
 
@@ -163,6 +168,41 @@ def test_cache_is_reused_refreshed_and_survives_failures(tmp_path):
     os.utime(cached, (0, 0))
     fetch.content = CurveSourceError("fora do ar")
     assert provider.get_curves(date(2026, 12, 24)) == first and fetch.calls == 3
+
+
+def _priced(day, bond, bid, ask):
+    return _row(day, bond, 0.13).replace(";1;1;", f";{ask};{bid};".replace(".", ","))
+
+
+def test_quotes_are_the_last_comparable_prices_of_each_bond(tmp_path):
+    ltn, coupon = Bond(LTN, date(2028, 1, 1)), Bond(NTN_F, date(2030, 1, 1))
+    text = HEADER + _priced(MON, ltn, 870.5, 872.5) + _priced(WED, ltn, 877.58, 879.41)
+    # na vespera dos juros, a compra sai sem o cupom
+    text += _priced(TUE, coupon, 941.35, 945.48) + _priced(WED, coupon, 924.64, 880.45)
+    text += "Tesouro Selic;01/03/2029;23/12/2026;0,06;0,07;20569,72;20544,17;20544,17\n"
+    provider = TreasuryCurveProvider(tmp_path, lambda: text.encode("latin-1"))
+    assert provider.get_quotes(date(2026, 12, 24)) == {
+        ltn: BondQuote(WED, 877.58, 879.41),
+        coupon: BondQuote(TUE, 941.35, 945.48),
+        Bond(BondType.LFT, date(2029, 3, 1)): BondQuote(WED, 20544.17, 20569.72),
+    }
+    assert provider.get_quotes(MON) == {ltn: BondQuote(MON, 870.5, 872.5)}
+    assert provider.get_quotes(date(2027, 1, 10)) == {}
+
+
+def test_a_file_from_an_older_version_is_replaced_or_still_gives_the_curves(tmp_path, monkeypatch):
+    monkeypatch.setattr("market_risk_engine.cache.RETRY_WITH_CACHE", 0)
+    fetch = Fetch({WED: QUOTES})
+    provider = TreasuryCurveProvider(tmp_path, fetch)
+    expected = provider.get_curves(WED)
+    (path,) = tmp_path.iterdir()
+    old = pd.read_csv(path).drop(columns=["bid", "ask"])
+    old.to_csv(path, index=False)
+    content, fetch.content = fetch.content, CurveSourceError("fora do ar")
+    assert provider.get_curves(WED) == expected and provider.get_quotes(WED) == {}
+    fetch.content = content
+    assert len(provider.get_quotes(WED)) == len(QUOTES)
+    assert provider.get_curves(WED) == expected
 
 
 @pytest.fixture

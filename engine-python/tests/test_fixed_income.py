@@ -52,6 +52,9 @@ class FakeCurves:
             for d, a, b, c in zip(self.dates, self.di, self.pre, self.ipca, strict=True)
         ]
 
+    def get_quotes(self, day):
+        return {}
+
     def get_curves(self, day):
         return next(c for c in self.get_history(None, None) if c.ref_date == day)
 
