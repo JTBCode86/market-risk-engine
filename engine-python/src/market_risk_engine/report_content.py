@@ -1,22 +1,37 @@
-"""Conteudo do relatorio de risco, igual para PDF e Excel: resumo, avisos e tabelas."""
+"""Conteudo do relatorio, igual para PDF e Excel: a parte do risco e a juncao com as outras."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
 from datetime import date
-from typing import Literal
+from typing import Any
 
-from market_risk_engine.backtest import BacktestReport, compute_backtest
+from market_risk_engine.backtest import LOOKBACK_DAYS, BacktestReport, compute_backtest
+from market_risk_engine.income import compute_income
 from market_risk_engine.market_data import PriceRouter
 from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import AssetType, Portfolio
+from market_risk_engine.report_income import TITLE as INCOME_TITLE
+from market_risk_engine.report_income import build_income
+from market_risk_engine.report_model import (
+    DISCLAIMER,
+    Cell,
+    Chart,
+    Column,
+    Headline,
+    Report,
+    Section,
+    Table,
+    not_calculated,
+)
+from market_risk_engine.report_wealth import TITLE as WEALTH_TITLE
+from market_risk_engine.report_wealth import build_wealth
 from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.var_report import VarReport, compute_var_report
+from market_risk_engine.wealth import compute_wealth
 
-Kind = Literal["text", "money", "number", "integer", "percent", "points", "date"]
-"""`percent` e `points` recebem decimal: 0.02 vira 2,00% ou 2,00 pontos percentuais."""
-Cell = str | float | int | date | None
+RISK, WEALTH, INCOME = "risk", "wealth", "income"
+TITLES = {RISK: "Risco de mercado", WEALTH: WEALTH_TITLE, INCOME: INCOME_TITLE}
 
 METHODS = {"historical": "Histórico", "parametric": "Paramétrico", "monte_carlo": "Monte Carlo"}
 CLASSES = {
@@ -52,44 +67,80 @@ SCENARIOS = {
     "vol_down": "Volatilidade cai 25%",
 }
 BETA_MARKETS = {"funds": "Fundos do Ibovespa", "demo": "Fictício"}
-DISCLAIMER = "Uso educacional. Não é recomendação de investimento."
-
-
-@dataclass(frozen=True)
-class Column:
-    label: str
-    kind: Kind = "text"
-    detail: bool = False
-    """So no Excel, para a tabela caber na pagina do PDF."""
-
-
-@dataclass(frozen=True)
-class Table:
-    name: str
-    """Nome curto: vira a aba do Excel."""
-    title: str
-    columns: Sequence[Column]
-    rows: list[tuple[Cell, ...]]
-    note: str = ""
-    summary_rows: list[tuple[Cell, ...]] | None = None
-    """Linhas do PDF, quando a tabela inteira e grande demais para ler em papel."""
-    summary_note: str = ""
-    chart: tuple[int, int] | None = None
-    """Colunas do nome e do valor em R$ do grafico de ganhos e perdas do PDF."""
-
-
-@dataclass(frozen=True)
-class RiskReport:
-    as_of: date
-    headline: list[tuple[str, Cell, Kind]]
-    notices: list[str]
-    tables: list[Table] = field(default_factory=list)
 
 
 def compute_report(
-    portfolio: Portfolio, sources: MarketSources, end: date, scenarios_csv: str | None = None
-) -> RiskReport:
+    portfolio: Portfolio,
+    sources: MarketSources,
+    end: date,
+    *,
+    parts: str | None = None,
+    scenarios_csv: str | None = None,
+    wealth: Mapping[str, Any] | None = None,
+    income_months: int = 12,
+) -> Report:
+    """`parts` e como `risk,wealth,income`, e vazio e so o risco; `wealth`, ver `compute_wealth`."""
+    chosen = parse_parts(parts)
+    options = dict(wealth or {})
+    substitutes: list[str] = []
+
+    def wealth_section() -> Section:
+        result = compute_wealth(portfolio, sources, end, **options)
+        substitutes.extend(p.proxy for p in result.proxies)
+        return build_wealth(result)
+
+    build: dict[str, Callable[[], Section]] = {
+        RISK: lambda: _risk_section(portfolio, sources, end, scenarios_csv),
+        WEALTH: wealth_section,
+        INCOME: lambda: build_income(
+            compute_income(portfolio, sources, end, months=income_months)
+        ),
+    }
     # primeiro o periodo mais longo: assim cada ticker da EODHD gasta uma consulta, e nao duas
+    longer = options.get("months", 12) * 31 > LOOKBACK_DAYS
+    done: dict[str, Section] = {}
+    failures: dict[str, ValueError] = {}
+    for part in sorted(chosen, key=lambda p: p != WEALTH if longer else chosen.index(p)):
+        try:
+            done[part] = build[part]()
+        except ValueError as exc:
+            failures[part] = exc
+            done[part] = not_calculated(TITLES[part], TITLES[part], exc)
+    if len(failures) == len(chosen):
+        if len(chosen) == 1:
+            raise failures[chosen[0]]
+        raise ValueError("; ".join(f"{TITLES[p]}: {failures[p]}" for p in chosen))
+
+    sections = [done[part] for part in chosen]
+    notices = [DISCLAIMER]
+    if RISK in done and RISK not in failures:
+        kinds = (AssetType.ACAO, AssetType.FII, AssetType.OPCAO)
+        notices += _price_notices(portfolio, sources, kinds, substitutes)
+    elif WEALTH in done and WEALTH not in failures:
+        kinds = (AssetType.ACAO, AssetType.FII)
+        notices += _price_notices(portfolio, sources, kinds, substitutes)
+    only_risk = chosen == [RISK]
+    return Report(
+        title="Relatório de risco de mercado" if only_risk else "Relatório da carteira",
+        file_name="relatorio-risco" if only_risk else "relatorio-carteira",
+        as_of=next((s.as_of for s in sections if s.as_of), end),
+        notices=notices,
+        sections=sections,
+    )
+
+
+def parse_parts(text: str | None) -> list[str]:
+    """As partes pedidas, sempre na mesma ordem."""
+    names = {name.strip() for name in (text or RISK).split(",")}
+    if not names <= set(TITLES):
+        raise ValueError(f"parts: use {', '.join(TITLES)}, separados por virgula")
+    return [part for part in TITLES if part in names]
+
+
+def _risk_section(
+    portfolio: Portfolio, sources: MarketSources, end: date, scenarios_csv: str | None
+) -> Section:
+    # o backtest primeiro, pelo mesmo motivo: ele usa mais historico que o VaR
     backtest: BacktestReport | str
     try:
         backtest = compute_backtest(portfolio, sources, end)
@@ -98,17 +149,13 @@ def compute_report(
         backtest = str(exc)
     var = compute_var_report(portfolio, sources, end)
     stress = compute_stress(portfolio, sources, end, scenarios_csv)
-    return build_report(portfolio, var, backtest, stress, _price_notices(portfolio, sources))
+    return build_risk(portfolio, var, backtest, stress)
 
 
-def build_report(
-    portfolio: Portfolio,
-    var: VarReport,
-    backtest: BacktestReport | str,
-    stress: StressReport,
-    notices: Sequence[str] = (),
-) -> RiskReport:
-    headline: list[tuple[str, Cell, Kind]] = [
+def build_risk(
+    portfolio: Portfolio, var: VarReport, backtest: BacktestReport | str, stress: StressReport
+) -> Section:
+    headline: Headline = [
         ("Valor de mercado (R$)", var.market_value, "money"),
         ("Exposição bruta (R$)", var.gross_exposure, "money"),
     ]
@@ -136,24 +183,29 @@ def build_report(
         _credit(var),
         _options(var),
     ]
-    return RiskReport(
-        as_of=var.end,
-        headline=headline,
-        notices=[DISCLAIMER, *notices],
+    return Section(
+        TITLES[RISK],
+        headline,
         # uma tabela vazia so aparece quando a nota explica o motivo
-        tables=[t for t in tables if t.rows or t.name == "Backtest"],
+        [t for t in tables if t.rows or t.name == "Backtest"],
+        var.end,
     )
 
 
-def _price_notices(portfolio: Portfolio, sources: MarketSources) -> list[str]:
+def _price_notices(
+    portfolio: Portfolio,
+    sources: MarketSources,
+    kinds: tuple[AssetType, ...],
+    substitutes: list[str],
+) -> list[str]:
     if not isinstance(sources.prices, PriceRouter):
         return []
     names = [
         p.ticker if p.asset_type in (AssetType.ACAO, AssetType.FII) else p.underlying
         for p in portfolio.positions
-        if p.asset_type in (AssetType.ACAO, AssetType.FII, AssetType.OPCAO)
+        if p.asset_type in kinds
     ]
-    origins = sources.prices.origins(list(dict.fromkeys(names)))
+    origins = sources.prices.origins(list(dict.fromkeys([*names, *substitutes])))
     demo = [t for t, origin in origins.items() if origin == "demo"]
     online = [t for t, origin in origins.items() if origin == "online"]
     notices = []
@@ -465,7 +517,7 @@ def _stress(stress: StressReport) -> list[Table]:
                 "ações, FIIs, spread e volatilidade são hipóteses."
                 + (beta_note if stress.beta_problem else "")
             ),
-            chart=(0, 1),
+            chart=Chart("bars", 0, (1,)),
         ),
         Table(
             "Betas",

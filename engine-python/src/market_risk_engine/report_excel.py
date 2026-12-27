@@ -1,4 +1,4 @@
-"""Relatorio de risco em Excel: uma aba de resumo e uma por tabela, com numeros de verdade."""
+"""Relatorio em Excel: uma aba de resumo e uma por tabela, com numeros de verdade."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from market_risk_engine.report_content import Cell, Kind, RiskReport, Table
+from market_risk_engine.report_model import Cell, Kind, Report, Table
 
 _FORMATS: dict[Kind, str] = {
     "text": "@",
@@ -21,6 +21,7 @@ _FORMATS: dict[Kind, str] = {
     "percent": "0.00%",
     "points": "0.00",
     "date": "dd/mm/yyyy",
+    "month": "mm/yyyy",
 }
 _TITLE = Font(bold=True, size=14)
 _HEADER, _HEADER_FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0E3D7E")
@@ -28,25 +29,27 @@ _WRAP = Alignment(wrap_text=True, vertical="top")
 _HEADER_ROW = 4
 
 
-def render_excel(report: RiskReport) -> bytes:
+def render_excel(report: Report) -> bytes:
     book = Workbook()
     summary = book.active
     summary.title = "Resumo"
-    summary["A1"], summary["A1"].font = "Relatório de risco de mercado", _TITLE
+    summary["A1"], summary["A1"].font = report.title, _TITLE
     summary["A2"] = f"Data-base: {report.as_of:%d/%m/%Y}"
     row = 4
-    for label, value, kind in report.headline:
-        _write(summary.cell(row, 1), label, "text")
-        _write(summary.cell(row, 2), value, kind)
-        row += 1
+    for section in report.sections:
+        for label, value, kind in section.headline:
+            _write(summary.cell(row, 1), label, "text")
+            _write(summary.cell(row, 2), value, kind)
+            row += 1
     for notice in report.notices:
         row += 1
         _write(summary.cell(row, 1), notice, "text")
         summary.cell(row, 1).alignment = _WRAP
     summary.column_dimensions["A"].width, summary.column_dimensions["B"].width = 60, 18
 
-    for table in report.tables:
-        _table(book.create_sheet(table.name), table)
+    for section in report.sections:
+        for table in section.tables:
+            _table(book.create_sheet(table.name), table)
     buffer = BytesIO()
     book.save(buffer)
     return buffer.getvalue()
