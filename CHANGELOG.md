@@ -2,6 +2,17 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Próxima versão
+
+### Relatório completo
+- O PDF e o Excel podem trazer, em um arquivo só, o risco, o patrimônio com aportes e a renda dos FIIs. As partes, os períodos e o aporte são escolhidos na tela Relatórios ou no campo `parts` da API; sem ele, o relatório traz só o risco, como antes.
+- Gráficos da evolução do patrimônio e da renda mensal no PDF, e a evolução dia a dia no Excel.
+- Uma parte que não pode ser calculada deixa o motivo no lugar dela, e as outras saem.
+
+### Limites conhecidos
+- A lista de relatórios guardados mostra a carteira e o formato, mas não as partes de cada arquivo.
+- Os alertas de limite ainda não aparecem nos relatórios.
+
 ## [1.2.0]
 
 O sistema agora também olha para trás: quanto a carteira teria rendido e quanto os FIIs pagaram.
