@@ -273,7 +273,7 @@ Além deles, o CI:
 - analisa a segurança do código com o CodeQL;
 - só publica as imagens depois que os testes e essa verificação passam.
 
-**Teste de referência:** o resultado completo de duas carteiras, com cerca de 12 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo.
+**Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 56 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
 
 **Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
 
@@ -555,6 +555,7 @@ Mesmo com esses cuidados, o código não passou por auditoria independente. Revi
 - [Referência](docs/REFERENCIA.md): telas, rotas da API, limites, relatórios e cache
 - [Roadmap](docs/ROADMAP.md): o que foi entregue em cada fase
 - [Validação da renda fixa](docs/VALIDACAO_FASE2.md)
+- [Teste de referência](docs/TESTE_DE_REFERENCIA.md): como funciona, quando atualizar e a prova com erros propositais
 - [Mudanças de cada versão](CHANGELOG.md)
 - [Como contribuir](CONTRIBUTING.md)
 

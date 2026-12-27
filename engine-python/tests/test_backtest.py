@@ -136,6 +136,23 @@ def test_peak_finds_the_busiest_twenty_days():
         assert exception_peak(_hits(250, *positions), days) is None
 
 
+def test_peak_counts_the_twentieth_day_and_not_the_next():
+    days = pd.bdate_range("2026-01-01", periods=60)
+    assert exception_peak(_hits(60, 10, 29), days).exceptions == 2
+    assert exception_peak(_hits(60, 10, 30), days) is None
+
+
+def test_a_smaller_gain_is_not_an_exception(market):
+    # so ha ganhos: o quantil das perdas e negativo, e o VaR vale zero
+    curves = market(300)
+    growth = np.where(np.arange(300) % 50 == 49, 1.0001, 1.001)
+    prices = pd.DataFrame({"AAA": 40 * growth.cumprod()}, index=curves.dates)
+    body = _post(STOCK, prices_csv=prices.rename_axis("date").to_csv()).json()
+    historical = [item for item in body["results"] if item["method"] == "historical"]
+    assert [item["exceptions"] for item in historical] == [0, 0]
+    assert {limit for item in historical for limit in item["var"]} == {0.0}
+
+
 def test_backtest_matches_day_by_day_calculation(market):
     fake = market(501)
     body = _post(STOCK + FUND).json()

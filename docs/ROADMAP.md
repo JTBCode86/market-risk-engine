@@ -117,8 +117,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Renda dos FIIs pelo informe mensal da CVM (fund_income.py e income.py), com a amortização separada, em `POST /portfolio/income` e na tela Renda; somada ao patrimônio quando o preço é puro
 - [x] Versão 1.2.0: patrimônio com aportes, renda dos FIIs e exceções agrupadas
 - [x] Mercado congelado para os testes (tests/market e freeze_market.py): recorte do Tesouro, BCB e CVM, lido sem internet
-- [x] Teste de referência (tests/reference.py e update_reference.py): o resultado completo de duas carteiras guardado e comparado a cada mudança
-- [ ] Prova do teste de referência com erros propositais no cálculo
+- [x] Teste de referência (tests/reference.py e update_reference.py): o resultado completo de três carteiras guardado e comparado a cada mudança
+- [x] Prova do teste de referência com erros propositais no cálculo (docs/TESTE_DE_REFERENCIA.md e prove_reference.py)
 
 ---
 

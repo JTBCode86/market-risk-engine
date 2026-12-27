@@ -12,7 +12,7 @@ Dados públicos até 23/12/2026, usados pelos testes para calcular sempre com o 
 | `debentures_AAAAMM.zip` | Posições dos fundos em uma debênture | [CVM, carteira dos fundos](https://dados.cvm.gov.br/dataset/fi-doc-cda) |
 | `funds.zip` | Fundos que copiam o Ibovespa | [CVM, cadastro](https://dados.cvm.gov.br/dataset/fi-cad) |
 | `quotes_AAAAMM.zip` | Cotas diárias desses fundos | [CVM, informe diário](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario) |
-| `fund_income_AAAA.zip` | Informes mensais de dois FIIs | [CVM, informe mensal dos FIIs](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) |
+| `fund_income_AAAA.zip` | Informes mensais de três FIIs | [CVM, informe mensal dos FIIs](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) |
 
 ## Licença
 
