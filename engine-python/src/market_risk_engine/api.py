@@ -30,8 +30,9 @@ from market_risk_engine.market_history import MarketSources
 from market_risk_engine.market_index import MarketIndexProvider
 from market_risk_engine.portfolio import Portfolio, PortfolioValidationError, Position
 from market_risk_engine.preload import background_preload
-from market_risk_engine.report_content import RiskReport, compute_report
+from market_risk_engine.report_content import compute_report
 from market_risk_engine.report_excel import render_excel
+from market_risk_engine.report_model import Report as ReportContent
 from market_risk_engine.report_pdf import render_pdf
 from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
@@ -39,7 +40,7 @@ from market_risk_engine.var_report import VarReport, compute_var_report
 from market_risk_engine.wealth import WealthReport, compute_wealth
 
 Report = TypeVar(
-    "Report", VarReport, BacktestReport, StressReport, RiskReport, WealthReport, IncomeReport
+    "Report", VarReport, BacktestReport, StressReport, ReportContent, WealthReport, IncomeReport
 )
 
 EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -85,6 +86,18 @@ class WealthPayload(VarPayload):
     proxies: str | None = None
     csv_adjusted: bool | None = None
     """Se `prices_csv` ja traz precos ajustados por proventos; obrigatorio quando ele e usado."""
+
+
+class ReportPayload(StressPayload):
+    parts: str | None = None
+    """As partes do arquivo, como `risk,wealth,income`; sem elas, so o risco."""
+    income_months: int = Field(default=12, ge=1, le=120)
+    # os de WealthPayload; o periodo muda de nome para nao se confundir com o da renda
+    wealth_months: int = Field(default=12, ge=1, le=120)
+    monthly: float = Field(default=0, ge=0, le=1e9, allow_inf_nan=False)
+    initial: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
+    proxies: str | None = None
+    csv_adjusted: bool | None = None
 
 
 class PortfolioSummary(BaseModel):
@@ -205,27 +218,35 @@ def portfolio_stress(
 
 @app.post("/portfolio/report/pdf", response_class=Response)
 def portfolio_report_pdf(
-    payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+    payload: ReportPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> Response:
     return _file(payload, sources, render_pdf, "pdf", "application/pdf")
 
 
 @app.post("/portfolio/report/excel", response_class=Response)
 def portfolio_report_excel(
-    payload: StressPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+    payload: ReportPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> Response:
     return _file(payload, sources, render_excel, "xlsx", EXCEL_TYPE)
 
 
 def _file(
-    payload: StressPayload,
+    payload: ReportPayload,
     sources: MarketSources,
-    render: Callable[[RiskReport], bytes],
+    render: Callable[[ReportContent], bytes],
     extension: str,
     media_type: str,
 ) -> Response:
-    report = _compute(partial(compute_report, scenarios_csv=payload.scenarios_csv), payload, sources)
-    name = f"relatorio-risco-{report.as_of}.{extension}"
+    wealth = payload.model_dump(include={"monthly", "initial", "proxies", "csv_adjusted"})
+    calculate = partial(
+        compute_report,
+        parts=payload.parts,
+        scenarios_csv=payload.scenarios_csv,
+        wealth=wealth | {"months": payload.wealth_months},
+        income_months=payload.income_months,
+    )
+    report = _compute(calculate, payload, sources)
+    name = f"{report.file_name}-{report.as_of}.{extension}"
     return Response(
         render(report),
         media_type=media_type,

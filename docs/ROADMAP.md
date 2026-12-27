@@ -119,6 +119,9 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Mercado congelado para os testes (tests/market e freeze_market.py): recorte do Tesouro, BCB e CVM, lido sem internet
 - [x] Teste de referência (tests/reference.py e update_reference.py): o resultado completo de três carteiras guardado e comparado a cada mudança
 - [x] Prova do teste de referência com erros propositais no cálculo (docs/TESTE_DE_REFERENCIA.md e prove_reference.py)
+- [x] Relatório completo no motor: um arquivo com as partes escolhidas em `parts` (risco, patrimônio e renda), com gráficos no PDF (report_wealth.py, report_income.py e report_charts.py)
+- [ ] Relatório completo na tela Relatórios: escolha das partes, do período e do aporte
+- [ ] Relatório completo na documentação
 
 ---
 
