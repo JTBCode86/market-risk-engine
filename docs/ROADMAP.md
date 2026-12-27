@@ -127,7 +127,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Renda fixa no patrimônio, na documentação e na tela Sobre
 - [x] Versão 1.3.0: relatório completo, renda fixa no patrimônio e teste de referência
 - [x] Conferência externa da renda fixa, no patrimônio: CDB, LCI e LCA contra a Calculadora do Cidadão, do Banco Central (tests/bcb_calculator.csv e validate_deposits.py)
-- [ ] Conferência externa da renda fixa, no VaR: valor de mercado do CDB contra os preços oficiais do Tesouro
+- [x] Conferência externa da renda fixa, no VaR: valor de mercado do CDB contra os preços oficiais do Tesouro (tests/treasury_equivalents.py e validate_deposits.py)
 - [ ] Conferência externa da renda fixa, na documentação
 
 ---
