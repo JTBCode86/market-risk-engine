@@ -4,6 +4,13 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## Próxima versão
 
+### Proventos das ações
+- Dividendos e JCP podem ser informados em um CSV, com uma linha por pagamento, no painel lateral ou no campo `dividends_csv` da API. A tela Renda explica o formato e tem um modelo para o Excel.
+- A tela Renda mostra o que as ações pagaram por mês, por ano e por ação, separado dos FIIs.
+- No patrimônio, com preços puros, os proventos informados são reinvestidos na própria ação. Com preços ajustados, não são somados, porque o preço já os inclui.
+- O PDF e o Excel trazem a renda por ação, e a carteira salva guarda também o arquivo de proventos.
+- As ações `DEMO` têm proventos fictícios. Por isso, a renda da carteira de exemplo aumenta.
+
 ### Conferência da renda fixa
 - O rendimento de CDB, LCI e LCA foi comparado com a Calculadora do Cidadão, do Banco Central. Nos casos a partir de 2020, a diferença é menor que R$ 0,01 para cada R$ 10.000 aplicados.
 - O valor de mercado de CDB, LCI e LCA prefixados e de IPCA + taxa foi comparado com os preços oficiais de títulos do Tesouro que pagam o mesmo.
@@ -13,6 +20,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - A documentação dizia que o CDI fica cerca de 0,1 ponto ao ano abaixo da Selic. Nos últimos dez anos, a diferença foi de cerca de 0,002 ponto. Os cálculos não mudaram.
 
 ### Limites conhecidos
+- Os proventos das ações são os que a pessoa informa, antes do imposto. O sistema não confere se o pagamento existiu nem se falta algum.
 - No VaR, CDB em % do CDI e CDI + taxa continuam sem conferência externa, e o risco do banco fica de fora.
 
 ## [1.3.0]

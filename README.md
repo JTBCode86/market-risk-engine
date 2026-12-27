@@ -51,7 +51,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
   - [Opções](#opções)
   - [Backtesting](#backtesting)
   - [Patrimônio com aportes](#patrimônio-com-aportes)
-  - [Renda dos FIIs](#renda-dos-fiis)
+  - [Renda dos FIIs e das ações](#renda-dos-fiis-e-das-ações)
   - [Stress tests](#stress-tests)
 - [Uso de inteligência artificial](#uso-de-inteligência-artificial)
 - [Documentação e contribuição](#documentação-e-contribuição)
@@ -69,7 +69,7 @@ Envie a carteira em CSV, dê um nome a ela, envie os preços das ações e FIIs 
 
 ### Analisar o risco
 
-VaR, custo de liquidez, stress, backtesting, patrimônio com aportes, renda dos FIIs e consumo dos limites da mesma carteira.
+VaR, custo de liquidez, stress, backtesting, patrimônio com aportes, renda dos FIIs e das ações e consumo dos limites da mesma carteira.
 
 ![Telas de VaR, com o custo de liquidez, Stress, Backtesting, Patrimônio, Renda e Limites](docs/img/analisar-risco.gif)
 
@@ -79,15 +79,15 @@ Quanto a carteira teria rendido em dois anos, com aportes mensais, contra o mesm
 
 ![Tela Patrimônio: escolha do período e do aporte, como a renda fixa foi calculada, evolução contra a Selic e maior queda](docs/img/patrimonio.gif)
 
-### Ver a renda dos FIIs
+### Ver a renda dos FIIs e das ações
 
-Quanto os FIIs pagaram por mês, por fundo e por ano, com a amortização separada.
+Quanto a carteira pagou por mês e por ano. A renda dos FIIs vem da CVM, e os proventos das ações, de um arquivo seu.
 
-![Tela Renda: escolha do período, renda por mês com a amortização separada e totais](docs/img/renda.gif)
+![Tela Renda: envio do arquivo de proventos, renda por mês, com FIIs, amortização e ações separados, e totais por fundo e por ação](docs/img/renda.gif)
 
 ### Gerar o relatório
 
-Risco, patrimônio e renda dos FIIs em um arquivo só, em PDF ou Excel. Você escolhe as partes, e a tela avisa quando ele fica pronto.
+Risco, patrimônio e renda em um arquivo só, em PDF ou Excel. Você escolhe as partes, e a tela avisa quando ele fica pronto.
 
 ![Tela Relatórios: escolha das partes, pedido do PDF, aviso de pronto e páginas do arquivo](docs/img/gerar-relatorio.gif)
 
@@ -166,6 +166,26 @@ Cada ticker usa a primeira fonte disponível, todas gratuitas:
 3. **[EODHD](https://eodhd.com/pricing)**, com a sua própria chave: copie `.env.example` para `.env`, preencha `EODHD_API_KEY` e recrie os containers. O plano gratuito dá 20 consultas por dia, e cada ticker gasta uma por dia (duas, se o VaR for calculado antes do backtest, que pede um período maior).
 
 **Limite de uso da EODHD:** a chave é pessoal, e os dados e resultados obtidos com ela [não podem ser mostrados a outras pessoas](https://eodhd.com/help/personal-use). Não publique o serviço com uma chave configurada. Para mostrar o projeto, use os tickers `DEMO`.
+
+#### Proventos das ações
+
+Não há fonte aberta e gratuita com o valor pago por ação. Para incluir dividendos e JCP, envie um CSV no painel lateral ou no campo `dividends_csv`, com uma linha por pagamento:
+
+```csv
+ticker,type,record_date,payment_date,amount
+ABCD3,DIVIDENDO,2026-04-20,2026-05-10,0.85
+ABCD3,JCP,2026-08-14,,0.32
+```
+
+| Coluna | O que informar |
+|---|---|
+| `ticker` | o mesmo código usado na carteira |
+| `type` | `DIVIDENDO` ou `JCP` |
+| `record_date` | a data com, último dia para ter direito |
+| `payment_date` | quando o dinheiro entra; pode ficar vazia, e aí vale o mês da data com |
+| `amount` | o valor por ação, antes do imposto |
+
+O formato do Excel em português também é aceito, e a tela **Renda** tem um modelo pronto. Os valores estão nas páginas de relações com investidores das empresas. O arquivo é só das ações: a renda dos FIIs já vem da CVM.
 
 ### Usar pela API
 
@@ -459,6 +479,7 @@ Limites:
 - `monthly`: aporte no primeiro pregão de cada mês. O padrão é zero.
 - `proxies`: substitutos de ativos novos demais, como `NOVO3=ANTIGO3, OUTRO11=FUNDO11`. Antes do primeiro preço do ativo, valem as variações do substituto. O substituto de um título público é outro título público, como `LTN2032=LTN2031`.
 - `csv_adjusted`: se os preços de `prices_csv` já são ajustados por proventos (`true` ou `false`). É obrigatório quando esses preços são usados.
+- `dividends_csv`: os [proventos das ações](#proventos-das-ações). Só são somados quando os preços são puros.
 
 No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos de hoje. A resposta traz:
 
@@ -466,7 +487,9 @@ No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos d
 - `total_return` e `selic_return`: o rendimento do período, sem o efeito dos aportes.
 - `max_drawdown`: a maior queda desde um pico, com as datas do pico, do fundo e da volta. Os aportes também não entram, para não esconder a perda.
 - `proxies`, `without_income` e `excluded`: os substitutos usados, os ativos sem proventos no resultado e as posições que ficaram de fora.
-- `income_added`: os FIIs com preços puros que tiveram a [renda informada à CVM](#renda-dos-fiis) somada e reinvestida, com os meses sem valor confiável.
+- `income_added`: os FIIs com preços puros que tiveram a [renda informada à CVM](#renda-dos-fiis-e-das-ações) somada e reinvestida, com os meses sem valor confiável.
+- `dividends_added`: as ações com preços puros que tiveram os proventos informados somados e reinvestidos, com a quantidade de pagamentos.
+- `dividends_in_price`: as ações com proventos informados que não foram somados, porque o preço ajustado já os inclui.
 - `at_market` e `contracted`: a renda fixa calculada pelo preço de mercado e a calculada pela taxa contratada.
 - `daily`: os valores de cada dia.
 
@@ -477,29 +500,37 @@ Limites:
 - Só entram ações, FIIs e renda fixa, e só posições compradas. Opções e crédito privado não têm histórico de preços.
 - A taxa de hoje do CDB, da LCI e da LCA vale para o período todo, mesmo antes da data da aplicação, e a Selic faz o papel do CDI, com diferença de cerca de 0,002 ponto ao ano nos últimos dez anos. Esses títulos aparecem sem quedas, o que não quer dizer que não tenham risco.
 - Custos, impostos e o preço de compra e venda não são descontados.
-- Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, a renda e a amortização dos FIIs são somadas no último pregão de cada mês, porque o informe não traz a data do pagamento. Os proventos das ações ficam de fora, e o resultado avisa. Se o fundo dividiu ou agrupou cotas no período, os preços do CSV precisam já estar corrigidos por isso.
+- Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, a renda e a amortização dos FIIs são somadas no último pregão de cada mês, porque o informe não traz a data do pagamento. Os proventos das ações são somados no pregão seguinte à data com, quando o preço cai; sem o arquivo de proventos, ficam de fora, e o resultado avisa. Se o fundo ou a empresa dividiu ou agrupou cotas ou ações no período, os preços e os proventos do CSV precisam já estar corrigidos por isso.
 - A carteira foi escolhida já sabendo o que aconteceu, e por isso o resultado tende a parecer melhor do que seria. Ele não diz quanto ela vai render.
 - O plano gratuito da EODHD só tem um ano de preços. Para períodos maiores, envie um CSV.
 
-### Renda dos FIIs
+### Renda dos FIIs e das ações
 
-`POST /api/portfolio/income` recebe o mesmo corpo do VaR e mostra quanto os FIIs pagaram: as cotas de hoje vezes o que cada uma pagou em cada mês. O campo opcional `months`, de 1 a 120, é o tamanho do período; o padrão é 12.
+`POST /api/portfolio/income` recebe o mesmo corpo do VaR e mostra quanto os FIIs e as ações pagaram: a quantidade de hoje vezes o que cada cota ou ação pagou em cada mês. Os campos abaixo são opcionais:
 
-Os dados são do [informe mensal dos FIIs](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) da CVM (dados abertos, licença ODbL). O fundo informa um percentual sobre o valor patrimonial da cota no fim do mês anterior, e o sistema converte para reais por cota. Um fundo com cota de R$ 160,00 que informa 0,6875% pagou R$ 1,10.
+- `months`: tamanho do período, de 1 a 120 meses. O padrão é 12.
+- `dividends_csv`: os [proventos das ações](#proventos-das-ações), que contam no mês do pagamento. Há um exemplo na [referência](docs/REFERENCIA.md#proventos-das-ações-pela-api).
 
-- `income` e `amortization`: a renda e a amortização, sempre separadas. A amortização é a devolução de parte do dinheiro investido.
+Os dados dos FIIs são do [informe mensal dos FIIs](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) da CVM (dados abertos, licença ODbL). O fundo informa um percentual sobre o valor patrimonial da cota no fim do mês anterior, e o sistema converte para reais por cota. Um fundo com cota de R$ 160,00 que informa 0,6875% pagou R$ 1,10.
+
+A resposta traz:
+
+- `income` e `amortization`: a renda e a amortização dos FIIs, sempre separadas. A amortização é a devolução de parte do dinheiro investido.
 - `income_yield`: a renda do período sobre o valor atual dos FIIs.
-- `by_month`, `by_year` e `funds`: os valores por mês, por ano e por fundo.
-- `discarded`: os meses fora da soma e o motivo: informe vazio, valor negativo, renda acima de 10% no mês, o mesmo valor como renda e amortização, cotas divididas ou agrupadas naquele mês, ou valor da cota sem sentido.
+- `stock_income`: os proventos das ações, antes do imposto. Não estão somados em `income`.
+- `by_month`, `by_year`, `funds` e `stocks`: os valores por mês, por ano, por fundo e por ação. Em `stocks`, `jcp` é a parte paga como JCP.
+- `without_dividends` e `unused_dividends`: as ações sem nenhum provento informado e os tickers do arquivo que não são ações da carteira.
+- `discarded`: os meses dos FIIs fora da soma e o motivo: informe vazio, valor negativo, renda acima de 10% no mês, o mesmo valor como renda e amortização, cotas divididas ou agrupadas naquele mês, ou valor da cota sem sentido.
 - `not_found`: os FIIs que não estão nos informes com o código da bolsa.
 
 Limites:
 
 - O período termina no último mês que todos os fundos da carteira já informaram, até dois meses atrás do mês passado.
-- As cotas são as de hoje. Quem comprou no meio do período recebeu menos.
+- A quantidade é a de hoje. Quem comprou no meio do período recebeu menos.
 - Cada fundo preenche o próprio informe. Um mês com zero pode ser um pagamento que ele não informou, e um pagamento extraordinário acima de 10% fica de fora.
-- Impostos não são descontados. Ações ainda não entram, por falta de uma fonte aberta de proventos.
-- FIIs `DEMO` têm renda fictícia.
+- Os proventos das ações são os que você informar. O sistema confere o formato, e não se o pagamento existiu nem se falta algum.
+- Impostos não são descontados, nem o retido na fonte no JCP.
+- FIIs e ações `DEMO` têm renda fictícia, menos as ações que estiverem no arquivo de proventos.
 
 ### Stress tests
 

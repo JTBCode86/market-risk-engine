@@ -174,8 +174,12 @@ def show(result: dict) -> None:
         values.insert(0, ("Renda dos FIIs", result["income"], None))
         returned = "Devolução de parte do dinheiro investido. Não é renda: a cota passa a valer menos."
         values.append(("Amortização", result["amortization"], returned))
-    for column, (label, value, explanation) in zip(st.columns(len(values)), values, strict=True):
-        column.metric(label, brl(value), help=explanation, border=True)
+    # quatro quadros lado a lado cortam os valores; dois por linha mostram tudo
+    per_row = 2 if len(values) == 4 else len(values)
+    for start in range(0, len(values), per_row):
+        row = values[start : start + per_row]
+        for column, (label, value, explanation) in zip(st.columns(per_row), row, strict=True):
+            column.metric(label, brl(value), help=explanation, border=True)
     if funds and result["income_yield"] is not None:
         share = percent(result["income_yield"])
         st.markdown(f"A renda dos FIIs equivale a **{share}** do valor atual deles no período inteiro.")
