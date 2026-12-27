@@ -63,6 +63,18 @@ def _note(wealth: WealthReport) -> str:
         f"variações de {p.proxy}, o que é uma suposição."
         for p in wealth.proxies
     ]
+    if wealth.at_market:
+        parts.append(
+            f"{_names(wealth.at_market)}: preço de venda do Tesouro Direto em cada dia, com os "
+            "juros semestrais, quando existem, reinvestidos no próprio título (dados abertos, "
+            "licença ODbL)."
+        )
+    if wealth.contracted:
+        parts.append(
+            f"{_names(wealth.contracted)}: taxa contratada, a mesma em todo o período, com a Selic "
+            "no lugar do CDI. Sem preço de mercado aberto, as quedas e o risco do banco não "
+            "aparecem."
+        )
     if wealth.without_income:
         parts.append(
             f"Os proventos de {_names(wealth.without_income)} não entram, porque os preços "

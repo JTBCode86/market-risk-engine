@@ -33,6 +33,24 @@ def warnings(result: dict) -> None:
         )
 
 
+def fixed_income(result: dict) -> None:
+    """Cada tipo de titulo segue uma regra, e as duas aparecem juntas no mesmo resultado."""
+    rules = []
+    if result["at_market"]:
+        rules.append(
+            f"**{', '.join(result['at_market'])}**: preço de venda do Tesouro Direto em cada dia. "
+            "Os juros semestrais, quando existem, são reinvestidos no próprio título."
+        )
+    if result["contracted"]:
+        rules.append(
+            f"**{', '.join(result['contracted'])}**: taxa contratada, a mesma em todo o período, "
+            "com a Selic no lugar do CDI. Como não há preço de mercado aberto, as quedas e o risco "
+            "do banco não aparecem aqui."
+        )
+    if rules:
+        st.info("Como a renda fixa foi calculada:\n" + "".join(f"\n- {rule}" for rule in rules))
+
+
 def added_income(result: dict) -> None:
     items = result["income_added"]
     if not items:
@@ -61,6 +79,7 @@ def show(result: dict) -> None:
         f"{contributions}. Total aplicado: {brl(result['invested'])}.".replace("$", "\\$")
     )
     warnings(result)
+    fixed_income(result)
     added_income(result)
     final, saved, drop = st.columns(3)
     final.metric(
