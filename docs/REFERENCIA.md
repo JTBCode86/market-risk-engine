@@ -24,7 +24,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Renda:** quanto os FIIs pagaram por mês, por ano e por fundo, com a amortização separada e os meses descartados.
 - **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
-- **Relatórios:** pede o relatório da carteira em PDF ou Excel, que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
+- **Relatórios:** pede um arquivo em PDF ou Excel com as partes escolhidas (risco, patrimônio e renda dos FIIs), que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
 
 As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
@@ -100,7 +100,7 @@ Só entra no histórico o que você calcula: não há cálculo automático diár
 
 ## Relatórios em PDF e Excel
 
-`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem o mesmo corpo dos stress tests e devolvem um arquivo com posições, VaR, CVaR, custo de liquidez, backtest, stress, renda fixa, crédito e opções. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
+`POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem a carteira e devolvem um arquivo. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
 
 ```powershell
 Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.pdf
@@ -110,7 +110,26 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -C
 Invoke-WebRequest http://localhost:8080/api/portfolio/report/excel -Method Post -ContentType application/json -Body $corpo -OutFile relatorio.xlsx
 ```
 
-- O PDF traz um resumo para leitura; o Excel, todos os casos, com uma aba por assunto.
+#### Partes do relatório
+
+Só com a carteira, o arquivo traz o risco. Para incluir o patrimônio e a renda, informe `parts`:
+
+```powershell
+$completo = @{ csv = "$(Get-Content -Raw examples/carteira_demo.csv)"; parts = "risk,wealth,income"; wealth_months = 24; monthly = 500; income_months = 24 } | ConvertTo-Json
+Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -ContentType application/json -Body $completo -OutFile relatorio-completo.pdf
+```
+
+| Parte | O que traz | Campos opcionais |
+|---|---|---|
+| `risk` | posições, VaR, CVaR, custo de liquidez, backtest, stress, renda fixa, crédito e opções | `scenarios_csv` |
+| `wealth` | patrimônio com aportes contra a Selic, maior queda e evolução | `wealth_months` (de 1 a 120; sem ele, 12), `monthly` (aporte), `initial` (valor inicial), `proxies` e `csv_adjusted` |
+| `income` | renda dos FIIs por mês, por fundo e por ano, e os meses descartados | `income_months` (de 1 a 120; sem ele, 12) |
+
+`prices_csv` vale para o risco e o patrimônio. Quando ele traz ações ou FIIs da carteira, o patrimônio precisa de `csv_adjusted`, que diz se os preços já são ajustados por proventos.
+
+- **Se uma parte não puder ser calculada**, o arquivo sai com as outras e mostra o motivo no lugar dela. Se nenhuma puder, a resposta é um erro 422.
+- **Se uma fonte de dados estiver fora do ar**, o relatório inteiro falha com erro 502, em vez de sair incompleto por um problema passageiro.
+- O PDF traz os gráficos e um resumo para leitura; o Excel, todos os casos e todos os dias, com uma aba por assunto e sem gráficos.
 - Se faltar histórico só para o backtest, o relatório sai sem ele e explica o motivo.
 - Um relatório com preços da EODHD é para uso pessoal: o próprio arquivo avisa para não mostrá-lo a outras pessoas.
 

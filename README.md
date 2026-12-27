@@ -87,9 +87,9 @@ Quanto os FIIs pagaram por mês, por fundo e por ano, com a amortização separa
 
 ### Gerar o relatório
 
-O PDF ou o Excel é gerado em segundo plano, e a tela avisa quando fica pronto.
+Risco, patrimônio e renda dos FIIs em um arquivo só, em PDF ou Excel. Você escolhe as partes, e a tela avisa quando ele fica pronto.
 
-![Pedido de um relatório em PDF, que é gerado em segundo plano](docs/img/gerar-relatorio.gif)
+![Tela Relatórios: escolha das partes, pedido do PDF, aviso de pronto e páginas do arquivo](docs/img/gerar-relatorio.gif)
 
 O que cada tela faz está na [referência](docs/REFERENCIA.md#interface).
 
