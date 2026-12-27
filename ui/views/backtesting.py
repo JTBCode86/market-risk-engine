@@ -14,6 +14,31 @@ VERDICTS = {
 }
 
 
+
+def clustering(item: dict) -> None:
+    """Se as excecoes se concentram: o teste de dias seguidos e o trecho com mais excecoes."""
+    test, peak = item["independence"], item["peak"]
+    if test["assessment"] == "clustered":
+        st.warning(
+            "As exceções vieram **em dias seguidos** mais do que o acaso explicaria "
+            f"(valor-p de Christoffersen: {percent(test['p_value'])}). O VaR demorou a reagir "
+            "quando o mercado mudou."
+        )
+    elif test["assessment"] == "not_clustered":
+        st.markdown(
+            "Não há sinal de exceções em dias seguidos "
+            f"(valor-p de Christoffersen: {percent(test['p_value'])})."
+        )
+    else:
+        st.markdown("Com menos de duas exceções, não dá para testar se elas vêm em dias seguidos.")
+    if peak:
+        first, last = (f"{date.fromisoformat(peak[key]):%d/%m/%Y}" for key in ("start", "end"))
+        st.markdown(
+            f"Maior concentração em 20 pregões: **{peak['exceptions']} das {item['exceptions']} "
+            f"exceções**, de {first} a {last}."
+        )
+
+
 def show(result: dict) -> None:
     start, end = (f"{date.fromisoformat(result[key]):%d/%m/%Y}" for key in ("start", "end"))
     st.caption(
@@ -42,6 +67,7 @@ def show(result: dict) -> None:
     )
     box, text = VERDICTS[item["kupiec"]["assessment"]]
     box(text)
+    clustering(item)
     table = daily_table(result["daily"], item["var"])
     st.altair_chart(daily_chart(table), width="stretch")
     exceptions = table[table["grupo"] == BEYOND]
@@ -55,8 +81,9 @@ def show(result: dict) -> None:
             column_config={"Dia": st.column_config.DateColumn(format="DD/MM/YYYY")},
         )
     st.caption(
-        "“Compatível” não prova que o VaR está certo: o teste conta as exceções, mas não vê o "
-        "tamanho das perdas nem se elas vieram em dias seguidos."
+        "“Compatível” não prova que o VaR está certo: os testes não veem o tamanho das perdas. O de "
+        "Christoffersen só compara um dia com o seguinte; exceções próximas, mas não seguidas, "
+        "aparecem na maior concentração."
     )
 
 

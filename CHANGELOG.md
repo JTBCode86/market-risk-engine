@@ -2,6 +2,10 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Próxima versão
+- Backtesting: teste de Christoffersen, que diz se as exceções vêm em dias seguidos, e o trecho de 20 pregões com mais exceções.
+- Relatório em PDF com o logotipo e o nome do sistema no topo.
+
 ## [1.1.0]
 
 O VaR agora também mostra quanto custa sair das posições.

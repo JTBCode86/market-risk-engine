@@ -33,6 +33,11 @@ ASSESSMENTS = {
     "underestimates_risk": "Subestima o risco",
     "overestimates_risk": "Superestima o risco",
 }
+CLUSTERING = {
+    "clustered": "Sim",
+    "not_clustered": "Não",
+    "insufficient": "Poucas exceções",
+}
 SCENARIOS = {
     "market_crisis": "Crise geral",
     "rates_up": "Alta de juros",
@@ -365,6 +370,7 @@ def _backtest(backtest: BacktestReport | str) -> list[Table]:
         Column("Esperadas", "number"),
         Column("p-valor", "number"),
         Column("Resultado"),
+        Column("Em dias seguidos"),
     ]
     title = "Backtesting do VaR de 1 dia"
     if isinstance(backtest, str):
@@ -385,6 +391,7 @@ def _backtest(backtest: BacktestReport | str) -> list[Table]:
                     r.expected,
                     r.kupiec.p_value,
                     ASSESSMENTS[r.kupiec.assessment],
+                    CLUSTERING[r.independence.assessment],
                 )
                 for r in backtest.results
             ],
@@ -392,7 +399,9 @@ def _backtest(backtest: BacktestReport | str) -> list[Table]:
                 "Exceção é um dia em que a perda passou do VaR calculado na véspera. Foram "
                 f"testados {backtest.observations} dias, de {backtest.start:%d/%m/%Y} a "
                 f"{backtest.end:%d/%m/%Y}. O teste de Kupiec aceita a quantidade de exceções "
-                "quando o p-valor é de pelo menos 0,05; isso não prova que o VaR está certo."
+                "quando o p-valor é de pelo menos 0,05; isso não prova que o VaR está certo. "
+                "“Em dias seguidos” usa o teste de Christoffersen: diz se uma exceção aumenta a "
+                "chance de outra no dia seguinte."
             ),
         ),
         Table(

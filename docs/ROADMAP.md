@@ -111,6 +111,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Logotipo no painel lateral, na aba do navegador e no README
 - [x] Versão 1.0.0: CHANGELOG.md e imagens com o número da versão, a partir da tag do release
 - [x] Versão 1.1.0: custo de liquidez e logotipo
+- [x] Exceções agrupadas no backtesting (backtest.py): teste de Christoffersen e maior concentração em 20 pregões, na API, na tela e nos relatórios
+- [x] Logotipo e nome do sistema no relatório em PDF (report_logo.py)
 
 ---
 

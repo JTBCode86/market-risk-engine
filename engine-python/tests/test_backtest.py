@@ -2,12 +2,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from scipy.stats import norm
+from scipy.stats import chi2_contingency, norm
 from test_fixed_income import FakeCurves
 from test_option_var import HEADER, FakePrices, _option
 
 from market_risk_engine.api import app, get_curve_provider, get_price_provider
-from market_risk_engine.backtest import kupiec_test
+from market_risk_engine.backtest import exception_peak, independence_test, kupiec_test
 
 STOCK, FUND = "ACAO,AAA,500,40,,,,,,\n", "FII,BBB,100,100,,,,,,\n"
 LTN = "RENDA_FIXA,LTN2029,100,770,2029-01-01,,,,,\n"
@@ -62,6 +62,80 @@ def test_kupiec_rejects_impossible_counts(days, exceptions):
         kupiec_test(days, exceptions, 0.95)
 
 
+def _hits(days, *positions):
+    hits = np.zeros(days, dtype=bool)
+    hits[list(positions)] = True
+    return hits
+
+
+@pytest.mark.parametrize(
+    ("positions", "statistic", "assessment"),
+    [
+        # contagens a mao, em 250 dias (249 pares):
+        # 4 seguidas: 245 calmos com 1 excecao, 4 dias de excecao com 3 repeticoes
+        ((100, 101, 102, 103), 23.4876, "clustered"),
+        # 4 separadas: 245 calmos com 4, 4 de excecao sem repeticao
+        ((10, 80, 150, 220), 0.1306, "not_clustered"),
+        # proximas, mas nunca em dias seguidos: o teste nao ve
+        ((100, 102, 104, 106), 0.1306, "not_clustered"),
+    ],
+)
+def test_independence_known_values(positions, statistic, assessment):
+    result = independence_test(_hits(250, *positions))
+    assert result.statistic == pytest.approx(statistic, abs=1e-3)
+    assert result.assessment == assessment
+
+
+def test_independence_matches_the_scipy_g_test():
+    rng = np.random.default_rng(1)
+    for _ in range(50):
+        hits = rng.random(500) < 0.1
+        pairs = np.zeros((2, 2))
+        np.add.at(pairs, (hits[:-1].astype(int), hits[1:].astype(int)), 1)
+        reference = chi2_contingency(pairs, correction=False, lambda_="log-likelihood")
+        result = independence_test(hits)
+        assert (result.statistic, result.p_value) == pytest.approx(
+            (reference.statistic, reference.pvalue)
+        )
+
+
+@pytest.mark.parametrize("hits", [_hits(250), _hits(250, 9), np.ones(100, dtype=bool)])
+def test_independence_needs_something_to_compare(hits):
+    result = independence_test(hits)
+    assert (result.statistic, result.p_value, result.assessment) == (None, None, "insufficient")
+
+
+def test_exceptions_that_avoid_each_other_are_not_clustered():
+    result = independence_test(np.arange(200) % 2 == 0)
+    assert result.p_value < 0.05
+    assert result.assessment == "not_clustered"
+
+
+def test_independence_accepts_a_correct_model_and_finds_a_dependent_one():
+    rng = np.random.default_rng(0)
+    draws = rng.random((2000, 1000))
+    fair = [independence_test(row < 0.05).assessment == "clustered" for row in draws]
+    assert np.mean(fair) < 0.07
+    # depois de uma excecao, a chance da seguinte sobe de 5% para 40%
+    found = []
+    for row in draws[:200]:
+        hits, last = np.zeros(1000, dtype=bool), False
+        for i, draw in enumerate(row):
+            hits[i] = last = draw < (0.4 if last else 0.05)
+        found.append(independence_test(hits).assessment == "clustered")
+    assert np.mean(found) > 0.95
+
+
+def test_peak_finds_the_busiest_twenty_days():
+    days = pd.bdate_range("2026-01-01", periods=250)
+    peak = exception_peak(_hits(250, 5, 100, 110, 119, 120, 200), days)
+    # do 100 ao 119 sao 20 pregoes, sem o 120; do 110 ao 120 tambem cabem tres, e e mais recente
+    assert (peak.start, peak.end, peak.exceptions) == (days[110].date(), days[120].date(), 3)
+    # nenhuma, uma so ou duas distantes: nao ha concentracao
+    for positions in ((), (5,), (5, 100)):
+        assert exception_peak(_hits(250, *positions), days) is None
+
+
 def test_backtest_matches_day_by_day_calculation(market):
     fake = market(501)
     body = _post(STOCK + FUND).json()
@@ -94,6 +168,8 @@ def test_backtest_matches_day_by_day_calculation(market):
         case = (item["method"], item["confidence"])
         assert item["exceptions"] == sum(e[1:3] == case for e in expected)
         assert item["expected"] == pytest.approx(250 * (1 - item["confidence"]))
+        assert item["peak"] is None or 2 <= item["peak"]["exceptions"] <= item["exceptions"]
+        assert item["independence"]["assessment"] in ("clustered", "not_clustered")
 
 
 def test_sudden_crisis_shows_that_the_var_was_too_low(market):

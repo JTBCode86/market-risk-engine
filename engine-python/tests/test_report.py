@@ -1,5 +1,6 @@
 from datetime import date
 from io import BytesIO
+from pathlib import Path
 
 import openpyxl
 import pandas as pd
@@ -15,6 +16,7 @@ from market_risk_engine.api import (
     get_index_provider,
     get_price_provider,
 )
+from market_risk_engine.report_logo import BELL, ORANGE, TAIL, VIOLET
 from market_risk_engine.report_pdf import format_cell
 
 HEADER = (
@@ -110,6 +112,7 @@ def test_pdf_shows_every_section_with_brazilian_numbers(market):
     )
     text = _pdf(EVERYTHING)
     for title in (
+        "Market Risk Engine",
         "Data-base: 23/12/2026",
         "Posições da carteira",
         "VaR e CVaR da carteira",
@@ -126,6 +129,14 @@ def test_pdf_shows_every_section_with_brazilian_numbers(market):
     assert "20.000,00" in text and "-10.000,00" in text
     crisis = _post("stress", EVERYTHING).json()["scenarios"][0]["pnl"]
     assert format_cell(crisis, "money") in text
+
+
+def test_pdf_logo_is_the_same_as_in_the_interface():
+    svg = (Path(__file__).parents[2] / "ui/images/logo.svg").read_text(encoding="utf-8")
+    for points, color in ((TAIL, ORANGE), (BELL, "#fff")):
+        path = "L".join(pair.replace(",", " ") for pair in points.split())
+        assert f'fill="{color}" d="M{path}Z"' in svg
+    assert f'fill="{VIOLET}"' in svg
 
 
 def test_names_from_the_portfolio_are_plain_text(market):

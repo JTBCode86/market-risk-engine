@@ -26,7 +26,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
 | De onde vem o risco? | VaR por classe e contribuição de cada posição |
 | Quanto custa sair das posições? | Custo de liquidez, pelo bid e ask, somado ao VaR |
 | E em uma crise? | Stress tests, inclusive pelo beta de cada ação |
-| Dá para confiar no número? | Backtesting com o teste de Kupiec |
+| Dá para confiar no número? | Backtesting com os testes de Kupiec e Christoffersen |
 | Estou dentro do que aceito perder? | Limites de VaR, com alerta e histórico |
 
 ## Sumário
@@ -419,6 +419,8 @@ As gregas valem para a posição inteira e mostram o ganho (+) ou a perda (-) em
 
 - `results`: quantas vezes a perda passou do VaR (`exceptions`), quantas eram esperadas (`expected`) e o teste de Kupiec.
 - `kupiec.assessment`: `compatible`, `underestimates_risk` (exceções demais) ou `overestimates_risk` (exceções de menos), com 5% de significância.
+- `independence.assessment`: `clustered` se uma exceção aumenta a chance de outra no dia seguinte, `not_clustered` se não há sinal disso, ou `insufficient` com menos de duas exceções. É o teste de Christoffersen, com 5% de significância.
+- `peak`: o trecho de até 20 pregões com mais exceções, ou vazio se nenhum tem ao menos duas. Só descreve, não é um teste.
 - `exceptions`: o dia, a perda e o VaR de cada exceção.
 - `daily` e `results[].var`: o resultado de cada dia testado e o VaR da véspera, na mesma ordem.
 
@@ -426,6 +428,7 @@ Limites:
 
 - São necessários cerca de dois anos de preços. Com menos, metade dos dias vai para o cálculo do VaR e metade para o teste, com mínimo de 200 dias.
 - `compatible` não prova que o VaR está certo. A 99%, em 250 dias, qualquer quantidade de 1 a 6 exceções é aceita.
+- O teste de Christoffersen compara só um dia com o seguinte. Exceções próximas, mas não seguidas, aparecem em `peak`. Com poucas exceções, o valor-p é uma aproximação.
 - O teste só conta as exceções. Não vê o tamanho da perda nem se elas aconteceram em dias seguidos.
 - O risco de spread do crédito privado e o Monte Carlo ficam de fora.
 

@@ -24,6 +24,7 @@ from reportlab.platypus import (
 from reportlab.platypus import Table as PdfTable
 
 from market_risk_engine.report_content import DISCLAIMER, Cell, Kind, RiskReport, Table
+from market_risk_engine.report_logo import NAME, brand
 
 _INK, _SECONDARY = colors.HexColor("#191919"), colors.HexColor("#666666")
 _GRID, _AXIS = colors.HexColor("#e7e7e7"), colors.HexColor("#c2c2c2")
@@ -48,6 +49,8 @@ _HEAD_RIGHT = ParagraphStyle("head_right", _HEAD, alignment=TA_RIGHT)
 
 def render_pdf(report: RiskReport) -> bytes:
     story = [
+        brand(),
+        Spacer(0, 10),
         Paragraph("Relatório de risco de mercado", _TITLE),
         Paragraph(f"Data-base: {report.as_of:%d/%m/%Y}", _NOTE),
         Spacer(0, 8),
@@ -72,6 +75,7 @@ def render_pdf(report: RiskReport) -> bytes:
         topMargin=_MARGIN,
         bottomMargin=_MARGIN,
         title="Relatório de risco de mercado",
+        author=NAME,
         lang="pt-BR",
     ).build(story, canvasmaker=_NumberedCanvas)
     return buffer.getvalue()

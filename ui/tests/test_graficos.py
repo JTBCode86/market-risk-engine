@@ -37,13 +37,14 @@ STRESS = {
 }  # fmt: skip
 
 
-def backtest(assessment="compatible"):
+def backtest(assessment="compatible", clustering="not_clustered", p_value=0.4, peak=None):
     return {
         "start": "2026-01-01", "end": "2026-01-05", "observations": 5, "window": 250,
         "daily": DAILY,
         "results": [
             {"method": method, "confidence": confidence, "exceptions": exceptions, "expected": 0.05,
-             "kupiec": {"p_value": 0.27, "assessment": assessment}, "var": [var] * 5}
+             "kupiec": {"p_value": 0.27, "assessment": assessment}, "var": [var] * 5,
+             "independence": {"p_value": p_value, "assessment": clustering}, "peak": peak}
             for method, confidence, var, exceptions in (
                 ("historical", 0.95, 40.0, 2), ("historical", 0.99, 100.0, 1),
                 ("parametric", 0.95, 45.0, 2), ("parametric", 0.99, 300.0, 0),
@@ -181,3 +182,26 @@ def test_backtest_page_follows_the_filters():
 def test_backtest_verdict(assessment, kind):
     app = run("views/backtesting.py", portfolio_file=PORTFOLIO, backtest=backtest(assessment))
     assert len(getattr(app, kind)) == 1
+
+
+@pytest.mark.parametrize(
+    ("clustering", "p_value", "expected"),
+    [
+        ("clustered", 0.012, "1,2%"),
+        ("not_clustered", 0.4, "Não há sinal"),
+        ("insufficient", None, "menos de duas"),
+    ],
+)
+def test_backtest_clustering(clustering, p_value, expected):
+    result = backtest(clustering=clustering, p_value=p_value)
+    app = run("views/backtesting.py", portfolio_file=PORTFOLIO, backtest=result)
+    shown = app.warning if clustering == "clustered" else app.markdown
+    assert any(expected in item.value for item in shown)
+    assert len(app.warning) == (clustering == "clustered")
+    assert not any("Maior concentração" in item.value for item in app.markdown)
+
+
+def test_backtest_shows_where_the_exceptions_concentrate():
+    peak = {"start": "2026-10-05", "end": "2026-10-28", "exceptions": 3}
+    app = run("views/backtesting.py", portfolio_file=PORTFOLIO, backtest=backtest(peak=peak))
+    assert any("de 05/10/2026 a 28/10/2026" in item.value for item in app.markdown)
