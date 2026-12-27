@@ -73,6 +73,22 @@ def warnings(result: dict) -> None:
         )
 
 
+def added_income(result: dict) -> None:
+    items = result["income_added"]
+    if not items:
+        return
+    gaps = sum(item["gaps"] for item in items)
+    missing = ""
+    if gaps:
+        count = "1 mês" if gaps == 1 else f"{gaps} meses"
+        missing = f" Em {count} não havia um valor confiável, e nada foi somado."
+    st.info(
+        f"O resultado inclui a renda e a amortização de {', '.join(i['ticker'] for i in items)}, "
+        "reinvestidas no próprio fundo. Os valores são os informados à CVM, contados no último "
+        f"pregão de cada mês.{missing}"
+    )
+
+
 def show(result: dict) -> None:
     count = result["contributions"]
     contributions = (
@@ -85,6 +101,7 @@ def show(result: dict) -> None:
         f"{contributions}. Total aplicado: {brl(result['invested'])}.".replace("$", "\\$")
     )
     warnings(result)
+    added_income(result)
     final, saved, drop = st.columns(3)
     final.metric(
         "Patrimônio final",

@@ -21,6 +21,7 @@ from market_risk_engine.curve_data import CurveSet
 from market_risk_engine.curves import DAYS_PER_YEAR
 from market_risk_engine.cvm_data import CvmPriceProvider
 from market_risk_engine.fixed_income import instrument_from_position, relative_change
+from market_risk_engine.fund_income import FundIncomeProvider
 from market_risk_engine.greeks import MarkedOption, OptionItem, mark_option
 from market_risk_engine.index_data import IndexProvider
 from market_risk_engine.market_data import PriceProvider
@@ -44,6 +45,7 @@ class MarketSources:
     indexes: IndexProvider
     cvm: CvmPriceProvider
     market_index: MarketIndexProvider
+    fund_income: FundIncomeProvider
 
 
 @dataclass(frozen=True)

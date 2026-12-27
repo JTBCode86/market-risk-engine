@@ -31,6 +31,11 @@ _TICKER = re.compile(r"[A-Z0-9]{4,8}")
 Origin = Literal["csv", "demo", "online"]
 
 
+def is_demo(ticker: str) -> bool:
+    """Ticker ficticio, para demonstracoes."""
+    return _DEMO.fullmatch(ticker) is not None
+
+
 class PriceSourceError(RuntimeError):
     """A fonte de precos falhou ou devolveu dados inesperados."""
 
@@ -76,7 +81,7 @@ class PriceRouter:
     def _origin(self, ticker: str) -> Origin:
         if self._csv is not None and ticker in self._csv.tickers:
             return "csv"
-        return "demo" if _DEMO.fullmatch(ticker) else "online"
+        return "demo" if is_demo(ticker) else "online"
 
 
 class DemoPriceProvider:

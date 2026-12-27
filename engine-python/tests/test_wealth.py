@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from market_risk_engine.api import app, get_index_provider, get_price_provider
+from market_risk_engine.fund_income import FundIncome, MonthIncome
 from market_risk_engine.market_data import CsvPriceProvider, PriceRouter
 from market_risk_engine.market_history import MarketSources
 from market_risk_engine.portfolio import Portfolio
@@ -33,9 +34,20 @@ def _csv(prices):
     return prices.rename_axis("date").to_csv(date_format="%Y-%m-%d")
 
 
+class FakeFunds:
+    """Um informe pronto por FII."""
+
+    def __init__(self, **funds):
+        self.funds = funds
+
+    def get_income(self, tickers, first, last):
+        return {t: FundIncome(t, self.funds[t]) for t in tickers if t in self.funds}
+
+
 def _compute(prices, rows=TWO, **options):
+    options = {"funds": FakeFunds()} | options
     router = PriceRouter(CsvPriceProvider(StringIO(_csv(prices))))
-    sources = MarketSources(router, None, FakeSelic(), None, None)
+    sources = MarketSources(router, None, FakeSelic(), None, None, options.pop("funds", None))
     portfolio = Portfolio.from_csv(StringIO(HEADER + rows))
     return compute_wealth(portfolio, sources, END, **({"csv_adjusted": True} | options))
 
@@ -145,6 +157,30 @@ def test_user_says_whether_prices_include_income():
         _compute(prices, csv_adjusted=None)
     assert _compute(prices).without_income == []
     assert _compute(prices, csv_adjusted=False).without_income == ["AAA", "BBB"]
+
+
+def test_raw_fund_prices_reinvest_the_income_and_the_amortization():
+    flat = _prices(AAA=np.full(len(DAYS), 10.0), BBB=np.full(len(DAYS), 100.0))
+    months = [
+        MonthIncome(date(2026, 1, 1), 1.0, 0.0),
+        MonthIncome(date(2026, 2, 1), 0.0, 0.0, "missing"),
+        MonthIncome(date(2026, 3, 1), 1.0, 4.0),
+    ]
+    funds = FakeFunds(BBB=months, AAA=months)
+    rows = "FII,BBB,4,100\n"
+    report = _compute(flat, rows, csv_adjusted=False, funds=funds)
+    assert report.total_return == pytest.approx(1.01 * 1.05 - 1)
+    before, after = (next(d for d in report.daily if d.day == date(2026, 1, n)) for n in (29, 30))
+    assert (before.value, after.value) == pytest.approx((400, 404))
+    (added,) = report.income_added
+    assert (added.ticker, added.months, added.gaps) == ("BBB", 2, 1)
+    assert report.without_income == []
+    # preco ajustado ja tem a renda: nada e somado
+    adjusted = _compute(flat, rows, funds=funds)
+    assert adjusted.total_return == 0 and adjusted.income_added == []
+    # AAA e acao: continua sem proventos, mesmo que exista um fundo com esse codigo
+    mixed = _compute(flat, csv_adjusted=False, funds=funds)
+    assert mixed.without_income == ["AAA"]
 
 
 @pytest.mark.parametrize(

@@ -28,6 +28,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
 | E em uma crise? | Stress tests, inclusive pelo beta de cada ação |
 | Dá para confiar no número? | Backtesting com os testes de Kupiec e Christoffersen |
 | Quanto teria rendido? | Patrimônio com aportes mensais, maior queda e comparação com a Selic |
+| Quanto os FIIs pagaram? | Renda por mês e por fundo, com a amortização separada |
 | Estou dentro do que aceito perder? | Limites de VaR, com alerta e histórico |
 
 ## Sumário
@@ -50,6 +51,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
   - [Opções](#opções)
   - [Backtesting](#backtesting)
   - [Patrimônio com aportes](#patrimônio-com-aportes)
+  - [Renda dos FIIs](#renda-dos-fiis)
   - [Stress tests](#stress-tests)
 - [Uso de inteligência artificial](#uso-de-inteligência-artificial)
 - [Documentação e contribuição](#documentação-e-contribuição)
@@ -450,15 +452,36 @@ No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos d
 - `total_return` e `selic_return`: o rendimento do período, sem o efeito dos aportes.
 - `max_drawdown`: a maior queda desde um pico, com as datas do pico, do fundo e da volta. Os aportes também não entram, para não esconder a perda.
 - `proxies`, `without_income` e `excluded`: os substitutos usados, os ativos sem proventos no resultado e as posições que ficaram de fora.
+- `income_added`: os FIIs com preços puros que tiveram a [renda informada à CVM](#renda-dos-fiis) somada e reinvestida, com os meses sem valor confiável.
 - `daily`: os valores de cada dia.
 
 Limites:
 
 - Só ações e FIIs entram, e só posições compradas. Opções e crédito não têm histórico de preços, e a renda fixa ainda não foi incluída.
 - Custos, impostos e o preço de compra e venda não são descontados.
-- Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, os proventos ficam de fora, e o resultado avisa.
+- Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, a renda e a amortização dos FIIs são somadas no último pregão de cada mês, porque o informe não traz a data do pagamento. Os proventos das ações ficam de fora, e o resultado avisa. Se o fundo dividiu ou agrupou cotas no período, os preços do CSV precisam já estar corrigidos por isso.
 - A carteira foi escolhida já sabendo o que aconteceu, e por isso o resultado tende a parecer melhor do que seria. Ele não diz quanto ela vai render.
 - O plano gratuito da EODHD só tem um ano de preços. Para períodos maiores, envie um CSV.
+
+### Renda dos FIIs
+
+`POST /api/portfolio/income` recebe o mesmo corpo do VaR e mostra quanto os FIIs pagaram: as cotas de hoje vezes o que cada uma pagou em cada mês. O campo opcional `months`, de 1 a 120, é o tamanho do período; o padrão é 12.
+
+Os dados são do [informe mensal dos FIIs](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) da CVM (dados abertos, licença ODbL). O fundo informa um percentual sobre o valor patrimonial da cota no fim do mês anterior, e o sistema converte para reais por cota. Um fundo com cota de R$ 160,00 que informa 0,6875% pagou R$ 1,10.
+
+- `income` e `amortization`: a renda e a amortização, sempre separadas. A amortização é a devolução de parte do dinheiro investido.
+- `income_yield`: a renda do período sobre o valor atual dos FIIs.
+- `by_month`, `by_year` e `funds`: os valores por mês, por ano e por fundo.
+- `discarded`: os meses fora da soma e o motivo: informe vazio, valor negativo, renda acima de 10% no mês, o mesmo valor como renda e amortização, cotas divididas ou agrupadas naquele mês, ou valor da cota sem sentido.
+- `not_found`: os FIIs que não estão nos informes com o código da bolsa.
+
+Limites:
+
+- O período termina no último mês que todos os fundos da carteira já informaram, até dois meses atrás do mês passado.
+- As cotas são as de hoje. Quem comprou no meio do período recebeu menos.
+- Cada fundo preenche o próprio informe. Um mês com zero pode ser um pagamento que ele não informou, e um pagamento extraordinário acima de 10% fica de fora.
+- Impostos não são descontados. Ações ainda não entram, por falta de uma fonte aberta de proventos.
+- FIIs `DEMO` têm renda fictícia.
 
 ### Stress tests
 

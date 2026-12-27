@@ -194,6 +194,13 @@ class PortfolioControllerTest {
     }
 
     @Test
+    void forwardsIncomeWithTheLongerTimeout() throws Exception {
+        readTimeout = Duration.ofMillis(300);
+        engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/income");
+        post("income").andExpect(status().isOk());
+    }
+
+    @Test
     void forwardsStressWithTheLongerTimeout() throws Exception {
         readTimeout = Duration.ofMillis(300);
         engineRespondsAfter(Duration.ofMillis(1000), "/portfolio/stress");
