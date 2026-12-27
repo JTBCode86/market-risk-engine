@@ -27,6 +27,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
 | Quanto custa sair das posições? | Custo de liquidez, pelo bid e ask, somado ao VaR |
 | E em uma crise? | Stress tests, inclusive pelo beta de cada ação |
 | Dá para confiar no número? | Backtesting com os testes de Kupiec e Christoffersen |
+| Quanto teria rendido? | Patrimônio com aportes mensais, maior queda e comparação com a Selic |
 | Estou dentro do que aceito perder? | Limites de VaR, com alerta e histórico |
 
 ## Sumário
@@ -48,6 +49,7 @@ Quem tem ações, títulos públicos, CDBs e opções na mesma carteira costuma 
   - [Crédito privado](#crédito-privado)
   - [Opções](#opções)
   - [Backtesting](#backtesting)
+  - [Patrimônio com aportes](#patrimônio-com-aportes)
   - [Stress tests](#stress-tests)
 - [Uso de inteligência artificial](#uso-de-inteligência-artificial)
 - [Documentação e contribuição](#documentação-e-contribuição)
@@ -429,8 +431,34 @@ Limites:
 - São necessários cerca de dois anos de preços. Com menos, metade dos dias vai para o cálculo do VaR e metade para o teste, com mínimo de 200 dias.
 - `compatible` não prova que o VaR está certo. A 99%, em 250 dias, qualquer quantidade de 1 a 6 exceções é aceita.
 - O teste de Christoffersen compara só um dia com o seguinte. Exceções próximas, mas não seguidas, aparecem em `peak`. Com poucas exceções, o valor-p é uma aproximação.
-- O teste só conta as exceções. Não vê o tamanho da perda nem se elas aconteceram em dias seguidos.
+- Nenhum dos testes vê o tamanho da perda.
 - O risco de spread do crédito privado e o Monte Carlo ficam de fora.
+
+### Patrimônio com aportes
+
+`POST /api/portfolio/wealth` recebe o mesmo corpo do VaR e mostra quanto a carteira de hoje teria rendido no passado, contra o mesmo dinheiro na Selic. Todos os campos abaixo são opcionais:
+
+- `months`: tamanho do período, de 1 a 120 meses. O padrão é 12.
+- `initial`: valor aplicado no primeiro dia. O padrão é o valor atual das ações e FIIs.
+- `monthly`: aporte no primeiro pregão de cada mês. O padrão é zero.
+- `proxies`: substitutos de ativos novos demais, como `NOVO3=ANTIGO3, OUTRO11=FUNDO11`. Antes do primeiro preço do ativo, valem as variações do substituto.
+- `csv_adjusted`: se os preços de `prices_csv` já são ajustados por proventos (`true` ou `false`). É obrigatório quando esses preços são usados.
+
+No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos de hoje. A resposta traz:
+
+- `final`, `selic_final` e `invested`: o patrimônio, o mesmo dinheiro na Selic e o total aplicado.
+- `total_return` e `selic_return`: o rendimento do período, sem o efeito dos aportes.
+- `max_drawdown`: a maior queda desde um pico, com as datas do pico, do fundo e da volta. Os aportes também não entram, para não esconder a perda.
+- `proxies`, `without_income` e `excluded`: os substitutos usados, os ativos sem proventos no resultado e as posições que ficaram de fora.
+- `daily`: os valores de cada dia.
+
+Limites:
+
+- Só ações e FIIs entram, e só posições compradas. Opções e crédito não têm histórico de preços, e a renda fixa ainda não foi incluída.
+- Custos, impostos e o preço de compra e venda não são descontados.
+- Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, os proventos ficam de fora, e o resultado avisa.
+- A carteira foi escolhida já sabendo o que aconteceu, e por isso o resultado tende a parecer melhor do que seria. Ele não diz quanto ela vai render.
+- O plano gratuito da EODHD só tem um ano de preços. Para períodos maiores, envie um CSV.
 
 ### Stress tests
 

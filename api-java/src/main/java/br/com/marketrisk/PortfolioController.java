@@ -79,6 +79,11 @@ public class PortfolioController {
         return engine.postSlow("/portfolio/backtest", payload);
     }
 
+    @PostMapping("/wealth")
+    public ResponseEntity<byte[]> wealth(@RequestBody Map<String, String> payload) {
+        return engine.postSlow("/portfolio/wealth", payload);
+    }
+
     @PostMapping("/stress")
     public ResponseEntity<byte[]> stress(@RequestBody Map<String, String> payload) {
         return engine.postSlow("/portfolio/stress", payload);

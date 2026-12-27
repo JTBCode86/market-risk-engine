@@ -89,6 +89,16 @@ def test_lft_vna_compounds_selic_before_ref_date(tmp_path):
     assert provider.lft_vna(date(2000, 7, 5)) == pytest.approx(1000 * 1.0005**2)
 
 
+def test_selic_levels_start_at_one_and_skip_days_without_a_rate(tmp_path):
+    provider = IndexProvider(tmp_path, FakeSources())
+    # de sexta a segunda rende so a taxa de sexta
+    days = [date(2026, 12, 17), date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 23)]
+    levels = provider.selic_levels(days)
+    assert levels == pytest.approx([1.0005**n for n in (0, 1, 2, 4)])
+    ratio = provider.lft_vna(days[-1]) / provider.lft_vna(days[0])
+    assert levels[-1] == pytest.approx(ratio)
+
+
 def test_selic_cache_only_fetches_new_days(tmp_path):
     sources = FakeSources()
     provider = IndexProvider(tmp_path, sources)

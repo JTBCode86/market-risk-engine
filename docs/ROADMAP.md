@@ -113,6 +113,8 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Versão 1.1.0: custo de liquidez e logotipo
 - [x] Exceções agrupadas no backtesting (backtest.py): teste de Christoffersen e maior concentração em 20 pregões, na API, na tela e nos relatórios
 - [x] Logotipo e nome do sistema no relatório em PDF (report_logo.py)
+- [x] Patrimônio com aportes mensais (wealth.py): rendimento, maior queda e comparação com a Selic, em `POST /portfolio/wealth` e na tela Patrimônio
+- [ ] Renda dos FIIs pelos dados da CVM, com a amortização separada
 
 ---
 
