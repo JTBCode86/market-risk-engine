@@ -1,6 +1,7 @@
 """Quanto a carteira de hoje teria rendido com aportes mensais, contra o mesmo dinheiro na Selic.
 
-So acoes e FIIs entram: opcoes e credito nao tem historico de precos. No fechamento do primeiro
+Entram acoes, FIIs e renda fixa (fixed_income_history.py); opcoes e credito nao tem historico de
+precos. No fechamento do primeiro
 pregao de cada mes entra o aporte e a carteira volta aos pesos de hoje; no resto do mes, os pesos
 andam com os precos. Custos e impostos ficam de fora.
 
@@ -16,14 +17,20 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from market_risk_engine.bonds import Bond
+from market_risk_engine.deposits import Deposit
+from market_risk_engine.fixed_income import bond_from_name, instrument_from_position
+from market_risk_engine.fixed_income_history import accrued_levels, bond_levels
 from market_risk_engine.fund_income import FundIncome, shift_month
 from market_risk_engine.market_data import PriceRouter, is_demo
 from market_risk_engine.market_history import STOCK_TYPES, MarketSources
-from market_risk_engine.portfolio import AssetType, Portfolio
+from market_risk_engine.portfolio import AssetType, Portfolio, Position
+from market_risk_engine.portfolio_var import exposure_key
 from market_risk_engine.returns import clean_prices
 
 # feriados e fins de semana no comeco do periodo nao contam como falta de historico
 START_TOLERANCE = pd.Timedelta(days=10)
+HELD_TYPES = STOCK_TYPES | {AssetType.RENDA_FIXA}
 
 
 @dataclass(frozen=True)
@@ -90,6 +97,10 @@ class WealthReport:
     without_income: list[str]
     """Ativos com precos sem ajuste: os proventos deles nao entram no resultado."""
     income_added: list[AddedIncome]
+    at_market: list[str]
+    """Titulos publicos, pelo preco de venda do Tesouro Direto, com os juros reinvestidos."""
+    contracted: list[str]
+    """CDB, LCI e LCA, pela taxa contratada de hoje em todo o periodo e com a Selic como CDI."""
     daily: list[WealthDay]
 
 
@@ -104,17 +115,37 @@ def compute_wealth(
     proxies: str | None = None,
     csv_adjusted: bool | None = None,
 ) -> WealthReport:
-    """`initial` vazio usa o valor atual das acoes e FIIs; `proxies` e como `NOVO3=ANTIGO3`."""
-    amounts = _amounts(portfolio)
-    substitutes = parse_proxies(proxies, set(amounts.index))
-    names = list(dict.fromkeys([*amounts.index, *substitutes.values()]))
-    unadjusted = _unadjusted(sources, names, csv_adjusted)
+    """`initial` vazio usa o valor atual das posicoes; `proxies` e como `NOVO3=ANTIGO3`."""
+    amounts, instruments = _amounts(portfolio)
+    bonds = {name: item for name, item in instruments.items() if isinstance(item, Bond)}
+    deposits = {name: item for name, item in instruments.items() if isinstance(item, Deposit)}
+    for name, item in instruments.items():
+        if item.maturity <= end:
+            raise ValueError(f"{name}: titulo vencido em {item.maturity}")
+    substitutes = parse_proxies(proxies, set(amounts.index) - deposits.keys())
+    stocks = [name for name in amounts.index if name not in instruments]
+    names = [*stocks, *(proxy for name, proxy in substitutes.items() if name in stocks)]
+    names = list(dict.fromkeys(names))
+    unadjusted = _unadjusted(sources, names, csv_adjusted) if names else []
 
     start = pd.Timestamp(end) - pd.DateOffset(months=months)
-    raw = sources.prices.get_prices(names, start.date(), end).sort_index()
-    raw = raw.where(raw > 0)
-    funds = _raw_funds(portfolio, substitutes, unadjusted)
-    raw, added = _reinvest_income(raw, sources, funds, start.date(), end)
+    raw, added = pd.DataFrame(), []
+    if names:
+        raw = sources.prices.get_prices(names, start.date(), end).sort_index()
+        raw = raw.where(raw > 0)
+        funds = _raw_funds(portfolio, substitutes, unadjusted)
+        raw, added = _reinvest_income(raw, sources, funds, start.date(), end)
+    # sem acoes, os dias sao os do Tesouro, mesmo que a carteira so tenha CDBs
+    if bonds or not names:
+        published = _bond_columns(sources, bonds, substitutes, start.date(), end)
+        raw = raw.join(published, how="inner") if names else published
+        if raw.index.empty:
+            raise ValueError("os precos das acoes e os do Tesouro nao tem datas em comum")
+    if deposits:
+        days = [day.date() for day in raw.index]
+        raw = raw.assign(
+            **{name: accrued_levels(d, days, sources.indexes) for name, d in deposits.items()}
+        )
     with_income = {item.ticker for item in added}
     prices, applied = _fill_start(raw, list(amounts.index), substitutes, start)
     prices = clean_prices(prices, min_obs=2).dropna(how="any")
@@ -149,10 +180,12 @@ def compute_wealth(
         selic_return=float(selic[-1] - 1),
         max_drawdown=_max_drawdown(index, drawdown, days),
         weights={str(t): float(w) for t, w in weights.items()},
-        excluded=[p.ticker for p in portfolio.positions if p.asset_type not in STOCK_TYPES],
+        excluded=[p.ticker for p in portfolio.positions if p.asset_type not in HELD_TYPES],
         proxies=applied,
         without_income=[t for t in unadjusted if t in used and t not in with_income],
         income_added=[item for item in added if item.ticker in used],
+        at_market=list(bonds),
+        contracted=list(deposits),
         daily=[
             WealthDay(d.date(), float(v), float(i), float(s), float(q))
             for d, v, i, s, q in zip(days, value, invested, saved, drawdown, strict=True)
@@ -170,28 +203,68 @@ def parse_proxies(text: str | None, tickers: set[str]) -> dict[str, str]:
                 f"substituto invalido: {item}; use NOVO3=ANTIGO3, separados por virgula"
             )
         if ticker not in tickers:
-            raise ValueError(f"substituto de {ticker}: a carteira nao tem essa acao ou FII")
+            raise ValueError(f"substituto de {ticker}: a carteira nao tem esse ativo, ou ele nao usa substituto")
         if ticker in pairs:
             raise ValueError(f"substituto de {ticker}: informe so um")
         pairs[ticker] = proxy
     return pairs
 
 
-def _amounts(portfolio: Portfolio) -> pd.Series:
-    """Valor atual de cada acao e FII, com as posicoes repetidas somadas."""
+def _amounts(portfolio: Portfolio) -> tuple[pd.Series, dict[str, Bond | Deposit]]:
+    """Valor atual de cada ativo, com as posicoes repetidas somadas, e os titulos de renda fixa."""
+    held_positions = [p for p in portfolio.positions if p.asset_type in HELD_TYPES]
+    if not held_positions:
+        raise ValueError(
+            "a carteira nao tem acoes, FIIs nem renda fixa, os unicos ativos deste calculo"
+        )
+    contracts: dict[str, set[str]] = {}
+    for p in held_positions:
+        contracts.setdefault(p.ticker, set()).add(_contract(p))
     amounts: dict[str, float] = {}
-    for p in portfolio.positions:
-        if p.asset_type in STOCK_TYPES:
-            amounts[p.ticker] = amounts.get(p.ticker, 0.0) + p.market_value
-    if not amounts:
-        raise ValueError("a carteira nao tem acoes nem FIIs, os unicos ativos deste calculo")
+    instruments = {}
+    for p in held_positions:
+        # ha CDBs diferentes com o mesmo ticker: ai o nome leva o contrato
+        name = p.ticker if len(contracts[p.ticker]) == 1 else exposure_key(p)
+        amounts[name] = amounts.get(name, 0.0) + p.market_value
+        if p.asset_type is AssetType.RENDA_FIXA:
+            instruments[name] = instrument_from_position(p)
     sold = [ticker for ticker, amount in amounts.items() if amount < 0]
     if sold:
         raise ValueError(f"posicao vendida nao entra neste calculo: {', '.join(sold)}")
     held = pd.Series({ticker: value for ticker, value in amounts.items() if value}, dtype=float)
     if held.empty:
-        raise ValueError("as acoes e FIIs da carteira valem zero")
-    return held
+        raise ValueError("os ativos da carteira valem zero")
+    return held, {name: item for name, item in instruments.items() if name in held}
+
+
+def _contract(position: Position) -> str:
+    return f"{position.asset_type in STOCK_TYPES} {exposure_key(position)}"
+
+
+def _bond_columns(
+    sources: MarketSources,
+    bonds: dict[str, Bond],
+    substitutes: dict[str, str],
+    start: date,
+    end: date,
+) -> pd.DataFrame:
+    """Uma coluna por titulo da carteira e por substituto, com o nome que a pessoa usou."""
+    prices = sources.curves.get_prices(start, end)
+    for name, bond in bonds.items():
+        if bond not in prices:
+            raise ValueError(
+                f"{name}: o Tesouro Direto nao tem precos do titulo com vencimento em "
+                f"{bond.maturity}; confira o vencimento"
+            )
+    columns = dict(bonds)
+    for name in bonds.keys() & substitutes.keys():
+        proxy = substitutes[name]
+        if proxy not in columns:
+            columns[proxy] = bond_from_name(proxy, prices.columns)
+    return pd.DataFrame(
+        {name: bond_levels(bond, prices[bond], sources.indexes) for name, bond in columns.items()},
+        index=prices.index,
+    )
 
 
 def _unadjusted(sources: MarketSources, names: list[str], csv_adjusted: bool | None) -> list[str]:

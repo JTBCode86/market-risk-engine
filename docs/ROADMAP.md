@@ -122,12 +122,16 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Relatório completo no motor: um arquivo com as partes escolhidas em `parts` (risco, patrimônio e renda), com gráficos no PDF (report_wealth.py, report_income.py e report_charts.py)
 - [x] Relatório completo na tela Relatórios: escolha das partes, do período e do aporte (ui/period_forms.py)
 - [x] Relatório completo na documentação (README, REFERENCIA.md e CHANGELOG.md)
+- [x] Renda fixa no patrimônio, no motor (fixed_income_history.py): Tesouro pelo preço de mercado; CDB, LCI e LCA pela taxa contratada
+- [ ] Renda fixa no patrimônio, na tela e no relatório
+- [ ] Renda fixa no patrimônio, na documentação
 
 ---
 
 ## Registro de decisões
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
 - Interface final em Streamlit, e não em React (#41): o foco do projeto são os cálculos de risco, e o painel de limites já existia. React exigiria refazê-lo e manter mais uma linguagem.
+- Renda fixa no patrimônio em modelo misto: preço de mercado onde ele é público (Tesouro) e taxa contratada onde não é (CDB, LCI e LCA). Tudo pela taxa contratada esconderia as quedas do Tesouro; tudo a mercado exigiria estimar o preço do CDB sem o risco do banco.
 - Repositório público `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
 

@@ -111,6 +111,27 @@ class TreasuryCurveProvider:
             for row in table.itertuples()
         }
 
+    def get_prices(self, start: date, end: date) -> pd.DataFrame:
+        """Preco de venda de cada titulo (colunas) em cada dia publicado entre `start` e `end`."""
+        table = self._table(end)
+        if "bid" not in table:
+            raise CurveSourceError("os precos guardados do Tesouro sao de uma versao antiga")
+        table = table[(table["day"] >= start.isoformat()) & (table["day"] <= end.isoformat())]
+        # titulos antigos venciam em outros dias, que `Bond` recusa; o ultimo foi em 2017
+        table = table[table["maturity"].str[-2:].isin(["01", "15"])]
+        limit = (end - timedelta(days=MAX_LOOKBACK_DAYS)).isoformat()
+        if table.empty or table["day"].max() < limit:
+            raise CurveSourceError(
+                f"o Tesouro nao tem precos nos {MAX_LOOKBACK_DAYS} dias ate {end}"
+            )
+        prices = table.pivot(index="day", columns=["kind", "maturity"], values="bid")
+        prices.index = pd.DatetimeIndex(prices.index)
+        prices.columns = pd.Index(
+            [Bond(BondType(kind), date.fromisoformat(text)) for kind, text in prices.columns],
+            dtype=object,
+        )
+        return prices.where(prices > 0)
+
     def _quotes(self, start: date, end: date) -> dict[date, Quotes]:
         table = self._table(end)
         table = table[(table["day"] >= start.isoformat()) & (table["day"] <= end.isoformat())]

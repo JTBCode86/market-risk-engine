@@ -22,8 +22,8 @@ DAYS = pd.bdate_range("2025-12-23", END)
 class FakeSelic:
     """0,05% por dia util."""
 
-    def selic_levels(self, days):
-        return [1.0005 ** np.busday_count(days[0], day) for day in days]
+    def selic_levels(self, days, share=1.0):
+        return [(1 + 0.0005 * share) ** np.busday_count(days[0], day) for day in days]
 
 
 def _prices(**columns):
@@ -195,10 +195,10 @@ def test_portfolios_that_do_not_fit(rows, message):
         _compute(_random("AAA"), rows)
 
 
-def test_portfolio_without_stocks_is_explained():
-    rows = "RENDA_FIXA,LTN2029,1,770,2029-01-01\n"
+def test_portfolio_without_any_priced_asset_is_explained():
+    rows = "CRI,CRI DEMO,1,1000,2029-01-15\n"
     portfolio = Portfolio.from_csv(StringIO(HEADER.strip() + ",maturity\n" + rows))
-    with pytest.raises(ValueError, match="nao tem acoes nem FIIs"):
+    with pytest.raises(ValueError, match="nao tem acoes, FIIs nem renda fixa"):
         compute_wealth(portfolio, None, END)
 
 
@@ -216,14 +216,14 @@ def client():
 
 
 def test_endpoint_accepts_text_values_as_the_java_api_sends(client):
-    rows = "ACAO,DEMO3,100,40,\nRENDA_FIXA,LTN2029,1,770,2029-01-01\n"
+    rows = "ACAO,DEMO3,100,40,\nCRI,CRI DEMO,1,1000,2029-01-15\n"
     payload = {"csv": HEADER.strip() + ",maturity\n" + rows}
     options = {"months": "24", "monthly": "1000.5", "initial": "5000", "csv_adjusted": "false"}
     resp = client.post("/portfolio/wealth", json=payload | options)
     assert resp.status_code == 200
     body = resp.json()
     assert (body["initial"], body["monthly"], body["contributions"]) == (5000, 1000.5, 24)
-    assert body["excluded"] == ["LTN2029"] and body["without_income"] == []
+    assert body["excluded"] == ["CRI DEMO"] and body["without_income"] == []
     assert body["daily"][-1]["value"] == body["final"]
 
 

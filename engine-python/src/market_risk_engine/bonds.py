@@ -43,18 +43,21 @@ class Bond:
         if self.maturity.day not in (1, 15):
             raise ValueError(f"titulo publico vence no dia 1 ou 15, e nao em {self.maturity}")
 
+    def coupons(self, start: date, end: date) -> list[tuple[date, float]]:
+        """Juros pagos depois de `start` e ate `end`, por unidade de valor nominal."""
+        coupon = _COUPONS.get(self.kind)
+        days, months_back = [], 0
+        while coupon is not None and (day := _months_before(self.maturity, months_back)) > start:
+            if day <= end:
+                days.append(day)
+            months_back += 6
+        return [(day, coupon) for day in reversed(days)]
+
     def cash_flows(self, ref_date: date) -> list[tuple[date, float]]:
         """Pagamentos depois de `ref_date`, por unidade de valor nominal."""
         if self.maturity <= ref_date:
             raise ValueError(f"{self.kind.value} {self.maturity}: titulo vencido em {ref_date}")
-        flows = [(self.maturity, 1.0)]
-        coupon = _COUPONS.get(self.kind)
-        if coupon is not None:
-            months_back = 0
-            while (day := _months_before(self.maturity, months_back)) > ref_date:
-                flows.append((day, coupon))
-                months_back += 6
-        return sorted(flows)
+        return sorted([(self.maturity, 1.0), *self.coupons(ref_date, self.maturity)])
 
 
 def price_from_rate(bond: Bond, ref_date: date, rate: float, vna: float | None = None) -> float:

@@ -6,6 +6,9 @@ O tipo vem do inicio do `ticker`: LTN, NTNF, NTNB, NTNBP (principal), LFT, CDB, 
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
+
 from market_risk_engine.bonds import Bond, BondType, price_from_curves
 from market_risk_engine.curve_data import CurveSet
 from market_risk_engine.deposits import Deposit, parse_index, price_deposit
@@ -35,6 +38,27 @@ def instrument_from_position(position: Position) -> Bond | Deposit:
         raise ValueError(f"{position.ticker}: {exc}") from exc
     accepted = ", ".join((*_BOND_PREFIXES, *_DEPOSIT_PREFIXES))
     raise ValueError(f"{position.ticker}: o ticker de RENDA_FIXA deve comecar com {accepted}")
+
+
+def bond_from_name(name: str, available: Iterable[Bond]) -> Bond:
+    """O titulo publico de um texto como `LTN2031` ou `LTN 2031-01-01`, entre os disponiveis."""
+    match = re.fullmatch(r"([A-Z]+)(\d{4})(\d{4})?", re.sub(r"[-\s]", "", name.upper()))
+    if match is None or match[1] not in _BOND_PREFIXES:
+        raise ValueError(f"{name} nao e um titulo publico; use, por exemplo, LTN2031")
+    kind, year, day = _BOND_PREFIXES[match[1]], int(match[2]), match[3]
+    found = sorted(
+        bond.maturity
+        for bond in available
+        if bond.kind is kind
+        and bond.maturity.year == year
+        and day in (None, f"{bond.maturity:%m%d}")
+    )
+    if not found:
+        raise ValueError(f"o Tesouro Direto nao tem precos de {name} no periodo")
+    if len(found) > 1:
+        options = " ou ".join(f"{match[1]} {maturity}" for maturity in found)
+        raise ValueError(f"{name} pode ser mais de um titulo: use {options}")
+    return Bond(kind, found[0])
 
 
 def relative_change(instrument: Bond | Deposit, base: CurveSet, shocked: CurveSet) -> float:

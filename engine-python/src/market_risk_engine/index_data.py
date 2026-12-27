@@ -55,23 +55,20 @@ class IndexProvider:
 
         O pro rata usa o IPCA do mes se ja publicado, senao a mediana do Focus em `ref_date`.
         """
-        last_15 = _last_15(ref_date)
-        next_15 = _add_month(last_15)
+        return self.ntnb_vnas([ref_date])[0]
+
+    def ntnb_vnas(self, days: list[date]) -> list[float]:
+        """O VNA de cada dia, com a projecao do Focus no ultimo; `days` em ordem crescente."""
+        end = days[-1]
+        last_15 = _last_15(end)
         # o indice de um mes corrige o VNA no dia 15 do mes seguinte
         known, following = _month(_add_month(last_15, -1)), _month(last_15)
-        index = self._ipca({known, following} if ref_date > last_15 else {known})
+        index = self._ipca({known, following} if end > last_15 else {known})
         if known not in index:
             raise IndexSourceError(f"IPCA de {known} ainda nao publicado")
-        vna = BASE_VALUE * index[known] / index[_IPCA_BASE_MONTH]
-        if ref_date == last_15:
-            return vna
-        if following in index:
-            growth = index[following] / index[known]
-        else:
-            growth = 1 + self._focus_ipca(last_15, ref_date)
-        elapsed = business_days(last_15, ref_date, as_of=ref_date)
-        total = business_days(last_15, next_15, as_of=ref_date)
-        return vna * growth ** (elapsed / total)
+        if end > last_15 and following not in index:
+            index[following] = index[known] * (1 + self._focus_ipca(last_15, end))
+        return [_ntnb_vna(day, index) for day in days]
 
     def lft_vna(self, ref_date: date) -> float:
         """VNA da LFT: Selic acumulada ate o dia util anterior a `ref_date`."""
@@ -83,10 +80,10 @@ class IndexProvider:
             vna *= round(1 + rates[day] / 100, 8)
         return vna
 
-    def selic_levels(self, days: list[date]) -> list[float]:
+    def selic_levels(self, days: list[date], share: float = 1.0) -> list[float]:
         """Quanto vale em cada dia 1 aplicado a Selic no primeiro; `days` em ordem crescente.
 
-        A taxa de um dia rende ate o dia util seguinte.
+        A taxa de um dia rende ate o dia util seguinte. `share` e a parte dela: 1.1 = 110%.
         """
         rates = self._complete_selic(days[-1])
         level, levels = 1.0, []
@@ -94,7 +91,7 @@ class IndexProvider:
         pending = next(accrued, None)
         for day in days:
             while pending is not None and pending < day:
-                level *= 1 + rates[pending] / 100
+                level *= 1 + share * rates[pending] / 100
                 pending = next(accrued, None)
             levels.append(level)
         return levels
@@ -225,6 +222,17 @@ def parse_json(content: bytes, source: str):
 
 def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def _ntnb_vna(day: date, index: dict[str, float]) -> float:
+    last_15 = _last_15(day)
+    known, following = _month(_add_month(last_15, -1)), _month(last_15)
+    vna = BASE_VALUE * index[known] / index[_IPCA_BASE_MONTH]
+    if day == last_15:
+        return vna
+    elapsed = business_days(last_15, day, as_of=day)
+    total = business_days(last_15, _add_month(last_15), as_of=day)
+    return vna * (index[following] / index[known]) ** (elapsed / total)
 
 
 def _last_15(day: date) -> date:

@@ -144,7 +144,7 @@ def test_a_part_that_fails_leaves_its_reason(report):
 def test_nothing_calculated_is_an_error(report):
     with pytest.raises(ValueError, match="^posicao vendida"):
         report(HEADER + FUND, parts="wealth")
-    bond = "asset_type,ticker,quantity,price,maturity\nRENDA_FIXA,LTN2029,1,770,2029-01-01\n"
+    bond = "asset_type,ticker,quantity,price,maturity\nCRI,CRI DEMO,1,1000,2029-01-15\n"
     with pytest.raises(ValueError, match="Patrimônio: a carteira .*; Renda: a carteira"):
         report(bond, parts="wealth,income")
 
@@ -177,11 +177,11 @@ def test_the_longest_period_is_calculated_first(report, monkeypatch, months, fir
 
 
 def test_notes_say_what_is_different_from_the_whole_portfolio(report):
-    options = {"months": 24, "csv_adjusted": False, "proxies": "NOVO3=ABCD3"}
+    options = {"months": 24, "csv_adjusted": False, "proxies": "NOVO3=ABCD3, NTNBP2040=NTNBP2035"}
     tables = _tables(report(VARIETY, VARIETY_PRICES, parts="wealth,income", wealth=options))
     note = tables["Patrimônio"].note
     assert "com o valor inicial. O retorno" in note
-    assert "Ficaram de fora, por não serem ações nem FIIs: LFT2029" in note
+    assert "Ficaram de fora, por não terem histórico de preços: CPLDA1" in note
     assert "NOVO3 só tem preços desde 01/10/2025" in note and "variações de ABCD3" in note
     assert "Os proventos de ABCD3, NOVO3 não entram" in note
     assert "A renda e a amortização de AUGM11, informadas à CVM" in note
