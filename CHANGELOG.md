@@ -2,7 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## Próxima versão
+## [1.4.0]
+
+A renda agora inclui as ações, e a renda fixa foi comparada com fontes oficiais.
 
 ### Proventos das ações
 - Dividendos e JCP podem ser informados em um CSV, com uma linha por pagamento, no painel lateral ou no campo `dividends_csv` da API. A tela Renda explica o formato e tem um modelo para o Excel.
@@ -10,6 +12,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - No patrimônio, com preços puros, os proventos informados são reinvestidos na própria ação. Com preços ajustados, não são somados, porque o preço já os inclui.
 - O PDF e o Excel trazem a renda por ação, e a carteira salva guarda também o arquivo de proventos.
 - As ações `DEMO` têm proventos fictícios. Por isso, a renda da carteira de exemplo aumenta.
+- As carteiras já salvas continuam abrindo como antes. O banco recebe o campo novo sozinho, na primeira vez que a versão nova sobe.
 
 ### Conferência da renda fixa
 - O rendimento de CDB, LCI e LCA foi comparado com a Calculadora do Cidadão, do Banco Central. Nos casos a partir de 2020, a diferença é menor que R$ 0,01 para cada R$ 10.000 aplicados.
