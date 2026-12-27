@@ -287,7 +287,7 @@ Além deles, o CI:
 
 **Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 61 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
 
-**Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
+**Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O rendimento de CDB, LCI e LCA foi comparado com a Calculadora do Cidadão, do Banco Central, e o valor de mercado deles, com títulos do Tesouro que pagam o mesmo. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
 
 ## Como os cálculos funcionam
 
@@ -475,7 +475,7 @@ Na renda fixa, os títulos públicos usam o preço de venda do Tesouro Direto em
 Limites:
 
 - Só entram ações, FIIs e renda fixa, e só posições compradas. Opções e crédito privado não têm histórico de preços.
-- A taxa de hoje do CDB, da LCI e da LCA vale para o período todo, mesmo antes da data da aplicação, e o CDI é aproximado pela Selic, que fica cerca de 0,1 ponto ao ano acima dele. Esses títulos aparecem sem quedas, o que não quer dizer que não tenham risco.
+- A taxa de hoje do CDB, da LCI e da LCA vale para o período todo, mesmo antes da data da aplicação, e a Selic faz o papel do CDI, com diferença de cerca de 0,002 ponto ao ano nos últimos dez anos. Esses títulos aparecem sem quedas, o que não quer dizer que não tenham risco.
 - Custos, impostos e o preço de compra e venda não são descontados.
 - Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, a renda e a amortização dos FIIs são somadas no último pregão de cada mês, porque o informe não traz a data do pagamento. Os proventos das ações ficam de fora, e o resultado avisa. Se o fundo dividiu ou agrupou cotas no período, os preços do CSV precisam já estar corrigidos por isso.
 - A carteira foi escolhida já sabendo o que aconteceu, e por isso o resultado tende a parecer melhor do que seria. Ele não diz quanto ela vai render.
