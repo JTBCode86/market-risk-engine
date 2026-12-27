@@ -558,4 +558,4 @@ Mesmo com esses cuidados, o código não passou por auditoria independente. Revi
 
 ## Licença
 
-[MIT](LICENSE). Os dados públicos têm licenças próprias, citadas junto de cada fonte.
+[MIT](LICENSE). Os dados públicos têm licenças próprias, citadas junto de cada fonte. O recorte guardado para os testes, em [engine-python/tests/market](engine-python/tests/market/README.md), segue a ODbL.
