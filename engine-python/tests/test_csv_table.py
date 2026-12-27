@@ -70,7 +70,7 @@ def test_empty_rows_and_columns_left_by_excel_are_ignored():
 
 
 def test_only_number_and_date_columns_change():
-    table = read_table(StringIO("a; b ;d\n1.234;1,5;02/01/2031\n"), "d", lambda name: name == "b")
+    table = read_table(StringIO("a; b ;d\n1.234;1,5;02/01/2031\n"), ["d"], lambda name: name == "b")
     assert table.to_dict("records") == [{"a": "1.234", "b": "1.5", "d": "2031-01-02"}]
 
 
@@ -102,5 +102,5 @@ def test_prices_from_excel():
 
 def test_the_ambiguous_error_lists_every_cell():
     with pytest.raises(AmbiguousNumberError) as error:
-        read_table(StringIO("d;x\n1;1.234\n2;5.678\n"), "d", lambda name: name == "x")
+        read_table(StringIO("d;x\n1;1.234\n2;5.678\n"), ["d"], lambda name: name == "x")
     assert len(error.value.cells) == 2

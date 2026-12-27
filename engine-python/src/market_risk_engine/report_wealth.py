@@ -80,6 +80,16 @@ def _note(wealth: WealthReport) -> str:
             f"Os proventos de {_names(wealth.without_income)} não entram, porque os preços "
             "enviados não são ajustados."
         )
+    if wealth.dividends_added:
+        parts.append(
+            f"Os proventos informados de {_names([i.ticker for i in wealth.dividends_added])} "
+            "foram reinvestidos na própria ação, antes do imposto, no pregão seguinte à data com."
+        )
+    if wealth.dividends_in_price:
+        parts.append(
+            f"Os proventos informados de {_names(wealth.dividends_in_price)} não foram somados, "
+            "porque o preço ajustado já os inclui."
+        )
     if wealth.income_added:
         parts.append(
             f"A renda e a amortização de {_names([i.ticker for i in wealth.income_added])}, "

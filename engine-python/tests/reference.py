@@ -54,6 +54,17 @@ OPCAO,ABCD PUT,500,6,2027-12-17,,,,,,,44,PUT,AMERICAN,ABCD3,40,5.9,6.1
 OPCAO,ABCD CALL,-200,4,2027-12-17,,,,,,,50,CALL,EUROPEAN,ABCD3,40,3.9,4.3
 """
 VARIETY_PRICES = {"ABCD3": 40, "NOVO3": 25, "AUGM11": 6}
+DIVIDENDS = """ticker,type,record_date,payment_date,amount
+ABCD3,DIVIDENDO,2025-04-22,2025-05-15,0.90
+ABCD3,JCP,2025-12-19,2026-01-30,0.45
+ABCD3,JCP,2026-08-14,,0.32
+NOVO3,DIVIDENDO,2026-03-31,2026-04-15,0.60
+"""
+# o preco DEMO ja e ajustado: aqui os proventos entram so na renda; os de DEMO4 sao ficticios
+DEMO_DIVIDENDS = """ticker,type,record_date,payment_date,amount
+DEMO3,DIVIDENDO,2025-11-28,2025-12-10,0.50
+DEMO3,JCP,2026-05-29,2026-06-15,0.40
+"""
 PORTFOLIOS = {
     "demo": "a carteira de exemplo, com precos DEMO",
     "public": "uma debenture e dois FIIs com dados da CVM",
@@ -75,6 +86,7 @@ _MAIN = {
     "Patrimonio final": "wealth.final",
     "Maior queda": "wealth.max_drawdown.pct",
     "Renda dos FIIs": "income.income",
+    "Proventos das acoes": "income.stock_income",
 }
 
 
@@ -92,6 +104,7 @@ class Difference:
 def calculate(name: str, cache_dir: Path) -> dict:
     """Tudo o que o motor calcula para a carteira, como sai do JSON."""
     text, prices, options = EXAMPLE.read_text(encoding="utf-8-sig"), None, {}
+    dividends = {"demo": DEMO_DIVIDENDS, "variety": DIVIDENDS}.get(name)
     if name == "public":
         text, prices, options = PUBLIC, PUBLIC_PRICES, {"csv_adjusted": False}
     elif name == "variety":
@@ -103,9 +116,12 @@ def calculate(name: str, cache_dir: Path) -> dict:
         "var": compute_var_report(portfolio, sources, AS_OF),
         "backtest": compute_backtest(portfolio, sources, AS_OF),
         "stress": compute_stress(portfolio, sources, AS_OF),
-        "wealth": compute_wealth(portfolio, sources, AS_OF, months=24, monthly=1000, **options),
-        "income": compute_income(portfolio, sources, AS_OF, months=24),
-    }
+        "wealth": compute_wealth(portfolio, sources, AS_OF, months=24, monthly=1000,
+                                 dividends_csv=dividends, **options),
+        "income": compute_income(
+            portfolio, sources, AS_OF, months=24, dividends_csv=dividends
+        ),
+    }  # fmt: skip
     result = {key: asdict(report) for key, report in reports.items()}
     return json.loads(json.dumps(result, default=_plain, allow_nan=False))
 

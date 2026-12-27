@@ -75,6 +75,8 @@ class StressPayload(VarPayload):
 
 class IncomePayload(VarPayload):
     months: int = Field(default=12, ge=1, le=120)
+    dividends_csv: str | None = None
+    """Proventos das acoes, um por linha (ver parse_dividends)."""
 
 
 class WealthPayload(VarPayload):
@@ -86,6 +88,7 @@ class WealthPayload(VarPayload):
     proxies: str | None = None
     csv_adjusted: bool | None = None
     """Se `prices_csv` ja traz precos ajustados por proventos; obrigatorio quando ele e usado."""
+    dividends_csv: str | None = None
 
 
 class ReportPayload(StressPayload):
@@ -98,6 +101,7 @@ class ReportPayload(StressPayload):
     initial: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
     proxies: str | None = None
     csv_adjusted: bool | None = None
+    dividends_csv: str | None = None
 
 
 class PortfolioSummary(BaseModel):
@@ -206,7 +210,8 @@ def portfolio_wealth(
 def portfolio_income(
     payload: IncomePayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> IncomeReport:
-    return _compute(partial(compute_income, months=payload.months), payload, sources)
+    options = payload.model_dump(include={"months", "dividends_csv"})
+    return _compute(partial(compute_income, **options), payload, sources)
 
 
 @app.post("/portfolio/stress")
@@ -244,6 +249,7 @@ def _file(
         scenarios_csv=payload.scenarios_csv,
         wealth=wealth | {"months": payload.wealth_months},
         income_months=payload.income_months,
+        dividends_csv=payload.dividends_csv,
     )
     report = _compute(calculate, payload, sources)
     name = f"{report.file_name}-{report.as_of}.{extension}"

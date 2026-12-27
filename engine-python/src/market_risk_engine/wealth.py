@@ -6,7 +6,7 @@ pregao de cada mes entra o aporte e a carteira volta aos pesos de hoje; no resto
 andam com os precos. Custos e impostos ficam de fora.
 
 O preco ajustado ja traz os proventos. Com precos puros, a renda e a amortizacao dos FIIs, da CVM,
-sao reinvestidas no proprio fundo; os proventos das acoes ficam de fora.
+sao reinvestidas no proprio fundo, e os proventos das acoes, do CSV do usuario, na propria acao.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import pandas as pd
 
 from market_risk_engine.bonds import Bond
 from market_risk_engine.deposits import Deposit
+from market_risk_engine.dividends import Dividend, parse_dividends, reinvested
 from market_risk_engine.fixed_income import bond_from_name, instrument_from_position
 from market_risk_engine.fixed_income_history import accrued_levels, bond_levels
 from market_risk_engine.fund_income import FundIncome, shift_month
@@ -50,6 +51,15 @@ class AddedIncome:
     """Meses com renda ou amortizacao somada."""
     gaps: int
     """Meses sem um valor confiavel, que contaram como zero."""
+
+
+@dataclass(frozen=True)
+class AddedDividends:
+    """Uma acao com preco puro que teve os proventos informados somados."""
+
+    ticker: str
+    payments: int
+    """Proventos com a data com dentro do historico de precos."""
 
 
 @dataclass(frozen=True)
@@ -97,6 +107,9 @@ class WealthReport:
     without_income: list[str]
     """Ativos com precos sem ajuste: os proventos deles nao entram no resultado."""
     income_added: list[AddedIncome]
+    dividends_added: list[AddedDividends]
+    dividends_in_price: list[str]
+    """Acoes com proventos informados que nao foram somados: o preco ajustado ja os traz."""
     at_market: list[str]
     """Titulos publicos, pelo preco de venda do Tesouro Direto, com os juros reinvestidos."""
     contracted: list[str]
@@ -114,8 +127,10 @@ def compute_wealth(
     initial: float | None = None,
     proxies: str | None = None,
     csv_adjusted: bool | None = None,
+    dividends_csv: str | None = None,
 ) -> WealthReport:
     """`initial` vazio usa o valor atual das posicoes; `proxies` e como `NOVO3=ANTIGO3`."""
+    informed = parse_dividends(dividends_csv) if dividends_csv else []
     amounts, instruments = _amounts(portfolio)
     bonds = {name: item for name, item in instruments.items() if isinstance(item, Bond)}
     deposits = {name: item for name, item in instruments.items() if isinstance(item, Deposit)}
@@ -130,9 +145,14 @@ def compute_wealth(
 
     start = pd.Timestamp(end) - pd.DateOffset(months=months)
     raw, added = pd.DataFrame(), []
+    by_stock = _stock_dividends(portfolio, substitutes, informed)
+    stocks_added: list[AddedDividends] = []
     if names:
         raw = sources.prices.get_prices(names, start.date(), end).sort_index()
         raw = raw.where(raw > 0)
+        for ticker in [t for t in unadjusted if t in by_stock]:
+            raw[ticker], payments = reinvested(raw[ticker].dropna(), by_stock[ticker])
+            stocks_added.append(AddedDividends(ticker, payments))
         funds = _raw_funds(portfolio, substitutes, unadjusted)
         raw, added = _reinvest_income(raw, sources, funds, start.date(), end)
     # sem acoes, os dias sao os do Tesouro, mesmo que a carteira so tenha CDBs
@@ -146,7 +166,7 @@ def compute_wealth(
         raw = raw.assign(
             **{name: accrued_levels(d, days, sources.indexes) for name, d in deposits.items()}
         )
-    with_income = {item.ticker for item in added}
+    with_income = {item.ticker for item in [*added, *stocks_added]}
     prices, applied = _fill_start(raw, list(amounts.index), substitutes, start)
     prices = clean_prices(prices, min_obs=2).dropna(how="any")
 
@@ -184,6 +204,8 @@ def compute_wealth(
         proxies=applied,
         without_income=[t for t in unadjusted if t in used and t not in with_income],
         income_added=[item for item in added if item.ticker in used],
+        dividends_added=[item for item in stocks_added if item.ticker in used],
+        dividends_in_price=[t for t in by_stock if t in used and t not in unadjusted],
         at_market=list(bonds),
         contracted=list(deposits),
         daily=[
@@ -277,6 +299,19 @@ def _unadjusted(sources: MarketSources, names: list[str], csv_adjusted: bool | N
             "informe em csv_adjusted se os precos enviados ja sao ajustados por proventos"
         )
     return [] if csv_adjusted else from_csv
+
+
+def _stock_dividends(
+    portfolio: Portfolio, substitutes: dict[str, str], informed: list[Dividend]
+) -> dict[str, list[Dividend]]:
+    """Os proventos das acoes da carteira e dos substitutos delas; os FIIs vem da CVM."""
+    stocks = {p.ticker for p in portfolio.positions if p.asset_type is AssetType.ACAO}
+    stocks |= {proxy for ticker, proxy in substitutes.items() if ticker in stocks}
+    by_stock: dict[str, list[Dividend]] = {}
+    for item in informed:
+        if item.ticker in stocks:
+            by_stock.setdefault(item.ticker, []).append(item)
+    return by_stock
 
 
 def _raw_funds(
