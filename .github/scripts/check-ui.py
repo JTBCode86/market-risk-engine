@@ -174,6 +174,8 @@ def main() -> None:
     assert any("mercado fictício" in c.value for c in stress.caption)
     backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
     assert len(backtest.metric) == 3
+    wealth = click(view("patrimonio", state), "Calcular patrimônio", "patrimonio")
+    assert len(wealth.metric) == 3 and wealth.session_state["wealth"]["contributions"] == 12
 
     check_reports(state)
 

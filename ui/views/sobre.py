@@ -116,6 +116,14 @@ CHECKS = [
         "backtesting",
     ),
     Card(
+        "Patrimônio",
+        "Refaz o passado com a carteira de hoje: um valor inicial, um aporte por mês e a "
+        "comparação com o mesmo dinheiro na Selic.",
+        "R$ 1.000 que rendem 10% viram R$ 1.100. Se no caminho a carteira foi de R$ 1.200 para "
+        "R$ 900, a maior queda foi de 25%.",
+        "patrimonio",
+    ),
+    Card(
         "Limites",
         "Você define o VaR máximo que aceita, e o sistema mostra quanto dele já está em uso.",
         "com limite de R$ 1.500 e VaR de R$ 1.200, o consumo é 80%: hora de prestar atenção. Acima "
@@ -128,6 +136,7 @@ SCREENS = {
     "retornos": "Retornos",
     "stress": "Stress",
     "backtesting": "Backtesting",
+    "patrimonio": "Patrimônio",
     "limites": "Limites",
 }
 

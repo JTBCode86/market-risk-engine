@@ -9,7 +9,7 @@ from io import StringIO
 from typing import Annotated, TypeVar
 
 from fastapi import Depends, FastAPI, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from market_risk_engine import __version__
 from market_risk_engine.backtest import BacktestReport, compute_backtest
@@ -34,8 +34,9 @@ from market_risk_engine.report_pdf import render_pdf
 from market_risk_engine.stress import StressReport, compute_stress
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
+from market_risk_engine.wealth import WealthReport, compute_wealth
 
-Report = TypeVar("Report", VarReport, BacktestReport, StressReport, RiskReport)
+Report = TypeVar("Report", VarReport, BacktestReport, StressReport, RiskReport, WealthReport)
 
 EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -65,6 +66,17 @@ class VarPayload(CsvPayload):
 class StressPayload(VarPayload):
     scenarios_csv: str | None = None
     """Cenarios extras: coluna `name` e uma por choque (ver StressScenario)."""
+
+
+class WealthPayload(VarPayload):
+    """Os parametros de `compute_wealth`."""
+
+    months: int = Field(default=12, ge=1, le=120)
+    monthly: float = Field(default=0, ge=0, le=1e9, allow_inf_nan=False)
+    initial: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
+    proxies: str | None = None
+    csv_adjusted: bool | None = None
+    """Se `prices_csv` ja traz precos ajustados por proventos; obrigatorio quando ele e usado."""
 
 
 class PortfolioSummary(BaseModel):
@@ -152,6 +164,14 @@ def portfolio_backtest(
     payload: VarPayload, sources: Annotated[MarketSources, Depends(get_sources)]
 ) -> BacktestReport:
     return _compute(compute_backtest, payload, sources)
+
+
+@app.post("/portfolio/wealth")
+def portfolio_wealth(
+    payload: WealthPayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> WealthReport:
+    options = payload.model_dump(exclude={"csv", "prices_csv"})
+    return _compute(partial(compute_wealth, **options), payload, sources)
 
 
 @app.post("/portfolio/stress")

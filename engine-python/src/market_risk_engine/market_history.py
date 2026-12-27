@@ -32,7 +32,7 @@ from market_risk_engine.returns import clean_prices, compute_returns
 from market_risk_engine.shocks import historical_scenarios
 from market_risk_engine.treasury_curves import TreasuryCurveProvider
 
-_STOCK_TYPES = {AssetType.ACAO, AssetType.FII}
+STOCK_TYPES = {AssetType.ACAO, AssetType.FII}
 # o VaR historico de 99% exige 100 retornos, ou seja, 101 precos
 MIN_PRICES = 101
 
@@ -97,7 +97,7 @@ def load_history(
     for position in option_positions:
         if position.maturity <= end:
             raise ValueError(f"{position.ticker}: opcao vencida em {position.maturity}")
-    stocks = [p.ticker for p in portfolio.positions if p.asset_type in _STOCK_TYPES]
+    stocks = [p.ticker for p in portfolio.positions if p.asset_type in STOCK_TYPES]
     # sem repetir e na ordem da carteira
     tickers = list(dict.fromkeys(stocks + [p.underlying for p in option_positions]))
 

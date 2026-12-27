@@ -77,6 +77,30 @@ class IndexProvider:
         """VNA da LFT: Selic acumulada ate o dia util anterior a `ref_date`."""
         if ref_date <= _SELIC_START:
             raise ValueError(f"a LFT exige data depois de {_SELIC_START}")
+        rates = self._complete_selic(ref_date)
+        vna = BASE_VALUE
+        for day in sorted(rates):
+            vna *= round(1 + rates[day] / 100, 8)
+        return vna
+
+    def selic_levels(self, days: list[date]) -> list[float]:
+        """Quanto vale em cada dia 1 aplicado a Selic no primeiro; `days` em ordem crescente.
+
+        A taxa de um dia rende ate o dia util seguinte.
+        """
+        rates = self._complete_selic(days[-1])
+        level, levels = 1.0, []
+        accrued = iter(sorted(day for day in rates if day >= days[0]))
+        pending = next(accrued, None)
+        for day in days:
+            while pending is not None and pending < day:
+                level *= 1 + rates[pending] / 100
+                pending = next(accrued, None)
+            levels.append(level)
+        return levels
+
+    def _complete_selic(self, ref_date: date) -> dict[date, float]:
+        """As taxas de todos os dias uteis antes de `ref_date`."""
         rates = {day: rate for day, rate in self._selic(ref_date).items() if day < ref_date}
         expected = business_days(_SELIC_START, ref_date, as_of=ref_date)
         if len(rates) != expected:
@@ -84,10 +108,7 @@ class IndexProvider:
                 f"Selic incompleta ate {ref_date}: {len(rates)} de {expected} dias uteis; "
                 "a taxa de um dia sai no dia util seguinte"
             )
-        vna = BASE_VALUE
-        for day in sorted(rates):
-            vna *= round(1 + rates[day] / 100, 8)
-        return vna
+        return rates
 
     def _ipca(self, months: set[str]) -> dict[str, float]:
         path = self._dir / "ipca.json"

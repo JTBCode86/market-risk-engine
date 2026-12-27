@@ -1,7 +1,7 @@
 """Entrada da interface: painel lateral, comum a todas as telas, menu e atalhos entre elas.
 
 O que fica na sessao esta em `calculation.py`, `saved.py` e `editor.py`. As telas de stress, backtesting e comparacao guardam
-tambem `stress`, `backtest` e `comparison`.
+tambem `stress`, `backtest`, `wealth` e `comparison`.
 """
 
 from pathlib import Path
@@ -90,7 +90,7 @@ def sidebar() -> None:
 
 def forget() -> None:
     """Um resultado nunca fica na tela ao lado de uma carteira que nao e a dele."""
-    for key in ("portfolio_file", "report", "stress", "backtest", "comparison"):
+    for key in ("portfolio_file", "report", "stress", "backtest", "wealth", "comparison"):
         st.session_state.pop(key, None)
 
 
@@ -127,6 +127,7 @@ menu = {
         st.Page("views/retornos.py", title="Retornos", icon=":material/bar_chart:"),
         st.Page("views/stress.py", title="Stress", icon=":material/bolt:"),
         st.Page("views/backtesting.py", title="Backtesting", icon=":material/fact_check:"),
+        st.Page("views/patrimonio.py", title="Patrimônio", icon=":material/savings:"),
         st.Page("views/comparar.py", title="Comparar", icon=":material/compare_arrows:"),
     ],
     "Controle": [
