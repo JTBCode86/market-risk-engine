@@ -120,7 +120,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Teste de referência (tests/reference.py e update_reference.py): o resultado completo de três carteiras guardado e comparado a cada mudança
 - [x] Prova do teste de referência com erros propositais no cálculo (docs/TESTE_DE_REFERENCIA.md e prove_reference.py)
 - [x] Relatório completo no motor: um arquivo com as partes escolhidas em `parts` (risco, patrimônio e renda), com gráficos no PDF (report_wealth.py, report_income.py e report_charts.py)
-- [ ] Relatório completo na tela Relatórios: escolha das partes, do período e do aporte
+- [x] Relatório completo na tela Relatórios: escolha das partes, do período e do aporte (ui/period_forms.py)
 - [ ] Relatório completo na documentação
 
 ---

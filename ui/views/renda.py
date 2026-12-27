@@ -5,8 +5,8 @@ from calculation import header, needs_portfolio
 from formatting import brl, number, percent
 from income_charts import income_chart, income_table, month_name
 from on_demand import on_demand
+from period_forms import income_period
 
-PERIODS = {12: "1 ano", 24: "2 anos", 36: "3 anos", 60: "5 anos"}
 REASONS = {
     "missing": "Informe não publicado ou sem preencher",
     "negative": "Valor negativo",
@@ -113,7 +113,6 @@ def show(result: dict) -> None:
 
 header("Renda", "Quanto os FIIs da carteira pagaram?")
 if needs_portfolio():
-    period = st.selectbox("Período", list(PERIODS), format_func=PERIODS.get)
-    result = on_demand("income", "Calcular renda", {"months": period})
+    result = on_demand("income", "Calcular renda", {"months": income_period()})
     if result:
         show(result)

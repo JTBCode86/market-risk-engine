@@ -1,5 +1,5 @@
 import pytest
-from conftest import run
+from conftest import position, run
 
 PAGE = "views/relatorios.py"
 PORTFOLIO = {"payload": {"csv": "x", "prices_csv": "p"}, "name": "Minha", "summary": {}}
@@ -37,10 +37,58 @@ def test_generates_in_the_chosen_format(api):
     assert any("Na fila" in c.value for c in app.caption) and not app.download_button
     api.answers["reports"] = [STORED]
     app.run()
-    expected = {"csv": "x", "prices_csv": "p", "portfolio": "Minha", "format": "excel"}
+    expected = {
+        "csv": "x", "prices_csv": "p", "portfolio": "Minha", "format": "excel", "parts": "risk",
+    }  # fmt: skip
     assert api.sent("reports") == [expected]
     assert app.text[0].value == "Ações *1*"
     assert "24/12/2026 às 23:30, 20 KB" in [c.value for c in app.caption]
+
+
+def test_sends_the_choices_of_each_part(api):
+    api.answers["POST", "reports"] = (202, QUEUED)
+    summary = {"items": [position(market_value=700.0), position(asset_type="FII")]}
+    app = run(PAGE, portfolio_file=PORTFOLIO | {"payload": {"csv": "x"}, "summary": summary})
+    # so o risco: nada a mais para escolher
+    assert not app.number_input and not app.selectbox
+    app.pills[0].set_value(["income", "risk", "wealth"]).run()
+    assert app.number_input[0].value == 1934.5
+    app.selectbox[0].set_value(24)
+    app.number_input[1].set_value(500.0)
+    app.text_input[0].set_value("NOVO3=ANTIGO3")
+    app.selectbox[1].set_value(36)
+    click(app, "Gerar relatório")
+    (sent,) = api.sent("reports")
+    assert set(sent.pop("parts").split(",")) == {"risk", "wealth", "income"}
+    assert sent == {
+        "csv": "x", "portfolio": "Minha", "format": "pdf", "wealth_months": 24,
+        "initial": 1934.5, "monthly": 500.0, "proxies": "NOVO3=ANTIGO3", "income_months": 36,
+    }  # fmt: skip
+
+
+def test_only_the_income_asks_only_its_period(api):
+    api.answers["POST", "reports"] = (202, QUEUED)
+    app = run(PAGE, portfolio_file=PORTFOLIO)
+    app.pills[0].set_value(["income"]).run()
+    assert len(app.selectbox) == 1 and not app.number_input and not app.radio
+    click(app, "Gerar relatório")
+    (sent,) = api.sent("reports")
+    assert (sent["parts"], sent["income_months"]) == ("income", 12)
+    assert "wealth_months" not in sent
+
+
+def test_does_not_ask_for_an_incomplete_report(api):
+    app = run(PAGE, portfolio_file=PORTFOLIO)
+    app.pills[0].set_value([]).run()
+    click(app, "Gerar relatório")
+    assert "pelo menos uma parte" in app.error[0].value
+    app.pills[0].set_value(["wealth"]).run()
+    click(app, "Gerar relatório")
+    assert "ajustados por proventos" in app.error[0].value and not api.sent("reports")
+    api.answers["POST", "reports"] = (202, QUEUED)
+    app.radio[0].set_value(False)
+    click(app, "Gerar relatório")
+    assert api.sent("reports")[0]["csv_adjusted"] is False
 
 
 def test_when_it_finishes_the_page_shows_it(api, monkeypatch):

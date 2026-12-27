@@ -5,52 +5,12 @@ import streamlit as st
 from calculation import header, needs_portfolio
 from formatting import brl, percent
 from on_demand import on_demand
+from period_forms import wealth_options
 from wealth_charts import drawdown_chart, wealth_chart, wealth_table
-
-PERIODS = {12: "1 ano", 24: "2 anos", 36: "3 anos", 60: "5 anos", 120: "10 anos"}
-KINDS = {True: "Sim, são ajustados", False: "Não, são os preços puros"}
 
 
 def day(text: str) -> str:
     return f"{date.fromisoformat(text):%d/%m/%Y}"
-
-
-def options(current: dict) -> dict:
-    """O que a pessoa escolhe; vai para a API junto com a carteira."""
-    held = sum(
-        item["market_value"]
-        for item in current["summary"].get("items", [])
-        if item["asset_type"] in ("ACAO", "FII")
-    )
-    period, first, each_month = st.columns(3)
-    chosen = {
-        "months": period.selectbox("Período", list(PERIODS), format_func=PERIODS.get),
-        "initial": first.number_input(
-            "Valor inicial (R$)",
-            min_value=1.0,
-            value=max(round(held, 2), 1.0),
-            step=1000.0,
-            help="Começa com o valor atual das suas ações e FIIs.",
-        ),
-        "monthly": each_month.number_input(
-            "Aporte por mês (R$)", min_value=0.0, value=1000.0, step=100.0
-        ),
-    }
-    with st.expander("Algum ativo é novo demais para o período?"):
-        chosen["proxies"] = st.text_input(
-            "Substitutos",
-            placeholder="NOVO3=ANTIGO3, OUTRO11=FUNDO11",
-            help="Antes do primeiro preço do ativo, o cálculo usa as variações do substituto.",
-        )
-    if "prices_csv" in current["payload"]:
-        chosen["csv_adjusted"] = st.radio(
-            "Os preços que você enviou já são ajustados por proventos?",
-            list(KINDS),
-            format_func=KINDS.get,
-            index=None,
-            horizontal=True,
-        )
-    return chosen
 
 
 def warnings(result: dict) -> None:
@@ -144,6 +104,6 @@ def show(result: dict) -> None:
 header("Patrimônio", "Quanto a carteira teria rendido com aportes todo mês?")
 current = needs_portfolio()
 if current:
-    result = on_demand("wealth", "Calcular patrimônio", options(current))
+    result = on_demand("wealth", "Calcular patrimônio", wealth_options(current))
     if result:
         show(result)

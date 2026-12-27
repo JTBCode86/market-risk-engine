@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,6 +125,23 @@ class ReportControllerTest {
         assertThat(s3.files).isEmpty();
         mvc.perform(delete(url)).andExpect(status().isNotFound());
         mvc.perform(get(url + "/file")).andExpect(status().isNotFound());
+    }
+
+    /** A API nao conhece as partes do relatorio: tudo o que a tela escolhe chega ao engine. */
+    @Test
+    void theChoicesOfTheReportReachTheEngine() throws Exception {
+        mvc.perform(post(URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"csv":"x","format":"pdf","parts":"risk,wealth","wealth_months":24,
+                                 "monthly":500.5,"csv_adjusted":false,"income_months":null}
+                                """))
+                .andExpect(status().isAccepted());
+        worker.poll();
+        Map<String, String> expected = new HashMap<>(Map.of("csv", "x", "parts", "risk,wealth",
+                "wealth_months", "24", "monthly", "500.5", "csv_adjusted", "false"));
+        expected.put("income_months", null);
+        verify(engine).postSlow("/portfolio/report/pdf", expected);
     }
 
     @Test
