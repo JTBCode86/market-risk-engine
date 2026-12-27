@@ -184,11 +184,15 @@ def test_notes_say_what_is_different_from_the_whole_portfolio(report):
     assert "Ficaram de fora, por não terem histórico de preços: CPLDA1" in note
     assert "NOVO3 só tem preços desde 01/10/2025" in note and "variações de ABCD3" in note
     assert "Os proventos de ABCD3, NOVO3 não entram" in note
+    assert "LFT2029, NTNF2035, NTNBP2040: preço de venda do Tesouro Direto" in note
+    assert "CDB PRE, CDB MAIS, LCA IPCA: taxa contratada" in note
     assert "A renda e a amortização de AUGM11, informadas à CVM" in note
     assert "licença ODbL" in tables["Renda por mês"].note
 
     demo = report(parts="wealth,income", wealth={"months": 1, "monthly": 10}, income_months=1)
     assert "e 1 aporte mensal." in _tables(demo)["Patrimônio"].note
+    stocks = _tables(report(HEADER + STOCK, parts="wealth"))["Patrimônio"].note
+    assert "Tesouro" not in stocks and "taxa contratada" not in stocks
     note = _tables(demo)["Renda por mês"].note
     assert "Renda fictícia, só para demonstração: DEMO11." in note and "CVM" not in note
     assert "Renda dos FIIs em 1 mês (R$)" in _text(demo)

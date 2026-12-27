@@ -14,6 +14,7 @@ RESULT = {
     "contributions": 1, "invested": 1500.0, "final": 1600.0, "selic_final": 1510.0,
     "total_return": 0.1, "selic_return": 0.01, "max_drawdown": DROP, "weights": {"AAA": 1.0},
     "excluded": [], "proxies": [], "without_income": [], "income_added": [],
+    "at_market": [], "contracted": [],
     "daily": DAILY,
 }  # fmt: skip
 
@@ -21,7 +22,8 @@ RESULT = {
 def portfolio(**payload):
     items = [
         position() | {"asset_type": "ACAO", "market_value": 700.0},
-        position() | {"asset_type": "FII", "market_value": 300.0},
+        position() | {"asset_type": "FII", "market_value": 100.0},
+        position() | {"asset_type": "RENDA_FIXA", "market_value": 200.0},
         position() | {"asset_type": "OPCAO", "market_value": 50.0},
     ]
     return {"payload": {"csv": "x"} | payload, "name": "Minha", "summary": {"items": items}}
@@ -39,7 +41,7 @@ def test_needs_a_portfolio():
 def test_sends_the_choices_with_the_portfolio(api):
     app = page()
     assert not api.calls and not app.radio
-    # so acoes e FIIs contam no valor inicial
+    # opcoes nao contam no valor inicial
     assert app.number_input[0].value == 1000
     app.selectbox[0].set_value(24)
     app.number_input[1].set_value(500.0)
@@ -75,7 +77,9 @@ def test_shows_the_result():
 @pytest.mark.parametrize(
     ("change", "kind", "text"),
     [
-        ({"excluded": ["LTN2029"]}, "info", "Ficaram de fora: LTN2029"),
+        ({"excluded": ["CRI1"]}, "info", "Ficaram de fora: CRI1"),
+        ({"at_market": ["LTN2031", "LFT2029"]}, "info", "**LTN2031, LFT2029**: preço de venda"),
+        ({"contracted": ["CDB"]}, "info", "**CDB**: taxa contratada"),
         ({"without_income": ["AAA"]}, "warning", "proventos de AAA"),
         (
             {"proxies": [{"ticker": "NOVO3", "proxy": "ANTIGO3", "until": "2026-01-05"}]},
