@@ -3,7 +3,7 @@
 [![CI](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml/badge.svg)](https://github.com/JTBCode86/market-risk-engine/actions/workflows/codeql.yml)
 [![Cobertura mínima: 95%](https://img.shields.io/badge/cobertura-%E2%89%A5%2095%25-brightgreen)](#testes)
-[![Versão](https://img.shields.io/github/v/release/JTBCode86/market-risk-engine?label=vers%C3%A3o)](https://github.com/JTBCode86/market-risk-engine/releases)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.0-blue)](https://github.com/JTBCode86/market-risk-engine/releases)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
@@ -72,6 +72,18 @@ Envie a carteira em CSV, dê um nome a ela, envie os preços das ações e FIIs 
 VaR, custo de liquidez, stress, backtesting, patrimônio com aportes, renda dos FIIs e consumo dos limites da mesma carteira.
 
 ![Telas de VaR, com o custo de liquidez, Stress, Backtesting, Patrimônio, Renda e Limites](docs/img/analisar-risco.gif)
+
+### Ver o patrimônio
+
+Quanto a carteira teria rendido em dois anos, com aportes mensais, contra o mesmo dinheiro na Selic.
+
+![Tela Patrimônio: escolha do período e do aporte, evolução contra a Selic e maior queda](docs/img/patrimonio.gif)
+
+### Ver a renda dos FIIs
+
+Quanto os FIIs pagaram por mês, por fundo e por ano, com a amortização separada.
+
+![Tela Renda: escolha do período, renda por mês com a amortização separada e totais](docs/img/renda.gif)
 
 ### Gerar o relatório
 
