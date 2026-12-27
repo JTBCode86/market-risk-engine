@@ -1,12 +1,10 @@
 import socket
 from datetime import date
 from io import StringIO
-from pathlib import Path
 
-import numpy as np
-import pandas as pd
 import pytest
 from frozen_market import AS_OF, frozen_sources
+from reference import EXAMPLE, PUBLIC, fictitious_prices
 
 from market_risk_engine.backtest import compute_backtest
 from market_risk_engine.credit_marking import SpreadSource
@@ -16,44 +14,13 @@ from market_risk_engine.stress import compute_stress
 from market_risk_engine.var_report import compute_var_report
 from market_risk_engine.wealth import compute_wealth
 
-EXAMPLE = Path(__file__).parents[2] / "examples" / "carteira_demo.csv"
-# os contratos sao ficticios: so o codigo da debenture e os dos FIIs existem
-PUBLIC = """asset_type,ticker,quantity,price,maturity,rate,index,nominal,coupon_months
-ACAO,ABCD3,500,40,,,,,
-FII,HGLG11,10,160,,,,,
-FII,RBVA11,100,9,,,,,
-DEBENTURE,CPLDA1,20,1000,2030-12-15,0.012,CDI+,1000,6
-"""
-
-
-@pytest.fixture(autouse=True)
-def no_network(monkeypatch):
-    def refuse(*args, **kwargs):
-        raise AssertionError("o teste tentou acessar a internet")
-
-    monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-
-
-def _portfolio(source):
-    return Portfolio.from_csv(source)
-
-
-def _prices() -> str:
-    days = pd.bdate_range(end=AS_OF, periods=560)
-    steps = np.random.default_rng(1).normal(0, 0.01, (len(days), 3))
-    prices = pd.DataFrame(
-        [40, 160, 9] * np.exp(steps.cumsum(axis=0)),
-        index=days.strftime("%Y-%m-%d"),
-        columns=["ABCD3", "HGLG11", "RBVA11"],
-    )
-    return prices.rename_axis("date").to_csv()
+pytestmark = pytest.mark.usefixtures("no_network")
 
 
 def test_the_example_portfolio_is_calculated_without_the_internet(tmp_path):
     sources = frozen_sources(tmp_path)
     with EXAMPLE.open(encoding="utf-8-sig") as file:
-        portfolio = _portfolio(file)
+        portfolio = Portfolio.from_csv(file)
     var = compute_var_report(portfolio, sources, AS_OF)
     backtest = compute_backtest(portfolio, sources, AS_OF)
     wealth = compute_wealth(portfolio, sources, AS_OF, months=24, monthly=1000)
@@ -65,8 +32,8 @@ def test_the_example_portfolio_is_calculated_without_the_internet(tmp_path):
 def test_real_codes_use_the_public_data(tmp_path):
 
 
-    sources = frozen_sources(tmp_path, _prices())
-    portfolio = _portfolio(StringIO(PUBLIC))
+    sources = frozen_sources(tmp_path, fictitious_prices())
+    portfolio = Portfolio.from_csv(StringIO(PUBLIC))
     (credit,) = compute_var_report(portfolio, sources, AS_OF).credit
     assert credit.spread_source is SpreadSource.CVM
     income = compute_income(portfolio, sources, AS_OF, months=24)
