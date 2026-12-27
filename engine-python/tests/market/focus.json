@@ -1,0 +1,17 @@
+{
+ "@odata.context": "https://was-p.bcnet.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata$metadata#ExpectativaMercadoMensais",
+ "value": [
+  {
+   "Indicador": "IPCA",
+   "Data": "2026-12-18",
+   "DataReferencia": "12/2026",
+   "Media": 0.6964,
+   "Mediana": 0.7,
+   "DesvioPadrao": 0.1086,
+   "Minimo": 0.35,
+   "Maximo": 0.9749,
+   "numeroRespondentes": 149,
+   "baseCalculo": 0
+  }
+ ]
+}
