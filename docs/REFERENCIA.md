@@ -128,7 +128,7 @@ O que este cálculo não mostra:
 
 - **O risco do banco:** CDB, LCI e LCA aparecem sem quedas porque não têm preço aberto, e não porque sejam livres de risco. No VaR, eles são marcados a mercado pelos juros.
 - **A taxa da época:** a taxa contratada de hoje vale para o período todo, mesmo antes da data da aplicação.
-- **A diferença entre o CDI e a Selic:** o CDI fica cerca de 0,1 ponto ao ano abaixo dela.
+- **A diferença entre o CDI e a Selic:** nos últimos dez anos, ela foi de cerca de 0,002 ponto ao ano, ou R$ 5 para cada R$ 10.000 aplicados no começo. A conta está em [Validação da renda fixa](VALIDACAO_FASE2.md#rendimento-de-cdb-lci-e-lca).
 - **Impostos e custos**, inclusive a diferença entre o preço de compra e o de venda do Tesouro.
 
 ## Relatórios em PDF e Excel

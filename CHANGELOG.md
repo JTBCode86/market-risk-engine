@@ -2,6 +2,19 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Próxima versão
+
+### Conferência da renda fixa
+- O rendimento de CDB, LCI e LCA foi comparado com a Calculadora do Cidadão, do Banco Central. Nos casos a partir de 2020, a diferença é menor que R$ 0,01 para cada R$ 10.000 aplicados.
+- O valor de mercado de CDB, LCI e LCA prefixados e de IPCA + taxa foi comparado com os preços oficiais de títulos do Tesouro que pagam o mesmo.
+- As duas comparações rodam a cada mudança no código, e `validate_deposits.py` mostra todos os casos. Os resultados estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
+
+### Correções
+- A documentação dizia que o CDI fica cerca de 0,1 ponto ao ano abaixo da Selic. Nos últimos dez anos, a diferença foi de cerca de 0,002 ponto. Os cálculos não mudaram.
+
+### Limites conhecidos
+- No VaR, CDB em % do CDI e CDI + taxa continuam sem conferência externa, e o risco do banco fica de fora.
+
 ## [1.3.0]
 
 O patrimônio agora inclui a renda fixa, e o relatório reúne tudo em um arquivo só.
