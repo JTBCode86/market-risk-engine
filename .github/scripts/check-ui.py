@@ -17,6 +17,10 @@ CSV = (
     b"asset_type,ticker,quantity,price,bid,ask\n"
     b"ACAO,DEMO3,500,40,39.9,40.1\nFII,DEMO11,200,100,,\n"
 )
+DIVIDENDS = (
+    b"ticker;type;record_date;payment_date;amount\n"
+    b"DEMO3;DIVIDENDO;20/04/2026;10/05/2026;0,85\n"
+)
 NAME = "Verificacao da interface"
 
 
@@ -74,12 +78,13 @@ def check_excel_file() -> None:
 def check_saved(app: AppTest) -> None:
     """Salva a carteira da tela, abre em outra sessao e apaga."""
     app = click(app, "Salvar carteira", "carteira")
-    csv = app.session_state["portfolio_file"]["payload"]["csv"]
+    payload = app.session_state["portfolio_file"]["payload"]
+    assert payload["dividends_csv"] == DIVIDENDS.decode()
 
     other = AppTest.from_file("app.py", default_timeout=90).run()
     (saved,) = api("GET", "portfolios")
     other.sidebar.selectbox[0].set_value(saved["id"]).run()
-    assert other.session_state["portfolio_file"]["payload"] == {"csv": csv}
+    assert other.session_state["portfolio_file"]["payload"] == payload
     assert other.sidebar.text_input[0].value == NAME
     other.switch_page("views/carteira.py").run()
     check(other, "carteira salva")
@@ -159,6 +164,7 @@ def main() -> None:
     app = check(AppTest.from_file("app.py", default_timeout=90).run(), "inicio")
     app.sidebar.text_input[0].set_value(NAME)
     app.sidebar.file_uploader[0].upload("carteira.csv", CSV, "text/csv")
+    app.sidebar.file_uploader[2].upload("proventos.csv", DIVIDENDS, "text/csv")
     app.run().switch_page("views/carteira.py")
     check(app.run(), "carteira")
     assert app.main.metric[0].value == number(40000)
@@ -188,9 +194,10 @@ def main() -> None:
     backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
     assert len(backtest.metric) == 3
     check_wealth(state)
-    # FII DEMO: renda ficticia, sem baixar nada
+    # FII DEMO: renda ficticia, sem baixar nada; os proventos da acao sao os do arquivo
     income = click(view("renda", state), "Calcular renda", "renda")
-    assert income.session_state["income"]["demo"] and len(income.metric) == 3
+    assert income.session_state["income"]["demo"] == ["DEMO11"]
+    assert len(income.metric) == 4 and income.session_state["income"]["stocks"]
 
     check_reports(state)
 

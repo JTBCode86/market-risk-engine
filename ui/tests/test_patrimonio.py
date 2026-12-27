@@ -14,6 +14,7 @@ RESULT = {
     "contributions": 1, "invested": 1500.0, "final": 1600.0, "selic_final": 1510.0,
     "total_return": 0.1, "selic_return": 0.01, "max_drawdown": DROP, "weights": {"AAA": 1.0},
     "excluded": [], "proxies": [], "without_income": [], "income_added": [],
+    "dividends_added": [], "dividends_in_price": [],
     "at_market": [], "contracted": [],
     "daily": DAILY,
 }  # fmt: skip
@@ -105,3 +106,12 @@ def test_the_chart_has_the_three_lines():
     table = wealth_table(DAILY)
     last = table[table["dia"] == "2026-02-02"].set_index("serie")["texto"].to_dict()
     assert last == {PORTFOLIO: "R$ 1.600,00", SELIC: "R$ 1.510,00", INVESTED: "R$ 1.500,00"}
+
+
+def test_says_what_was_done_with_the_informed_dividends():
+    added = [{"ticker": "ABCD3", "payments": 1}]
+    app = page(RESULT | {"dividends_added": added, "dividends_in_price": ["DEMO3"]})
+    first, second = (i.value for i in app.info)
+    assert "ABCD3 (1 pagamento no período)" in first and "data com" in first
+    assert "DEMO3" in second and "já os inclui" in second
+    assert not page(RESULT).info

@@ -44,6 +44,13 @@ def sidebar() -> None:
         help="Coluna date e uma por ticker, com ao menos 101 dias do último ano. "
         "Os tickers DEMO não precisam.",
     )
+    dividends_file = st.file_uploader(
+        "Proventos das ações (CSV, opcional)",
+        type="csv",
+        key=f"dividends_{st.session_state.get('dividends_upload', 0)}",
+        help="Uma linha por pagamento, com o valor por ação. O formato e um modelo estão na tela "
+        "Renda. Os FIIs não precisam: a renda deles vem da CVM.",
+    )
     name = st.text_input(
         "Nome da carteira",
         max_chars=60,
@@ -60,6 +67,8 @@ def sidebar() -> None:
             payload["csv"] = st.session_state["edited"]
         if prices_file is not None:
             payload["prices_csv"] = read_text(prices_file)
+        if dividends_file is not None:
+            payload["dividends_csv"] = read_text(dividends_file)
     except UnicodeDecodeError:
         forget()
         st.error("Não foi possível ler o arquivo. No Excel, salve como “CSV UTF-8”.")

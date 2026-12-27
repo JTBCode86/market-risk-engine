@@ -118,7 +118,8 @@ def test_an_error_keeps_the_editor_open(app, api):
 
 
 def test_the_saved_portfolio_only_changes_when_told_to(app, api):
-    record = {"id": 7, "name": "Minha", "csv": "salvo", "prices_csv": "precos", "updated_at": "x"}
+    record = {"id": 7, "name": "Minha", "csv": "salvo", "prices_csv": "precos",
+              "dividends_csv": None, "updated_at": "x"}  # fmt: skip
     api.answers["portfolios"] = [{"id": 7, "name": "Minha", "updated_at": "x"}]
     api.answers["portfolios/7"] = record
     app.run()

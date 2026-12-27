@@ -85,6 +85,25 @@ class SavedPortfolioControllerTest {
     }
 
     @Test
+    void keepsTheDividendsOfTheStocks() throws Exception {
+        Map<String, String> body = new HashMap<>(
+                Map.of("name", "A", "csv", "x", "dividends_csv", "ticker,type\n"));
+        String saved = send(post(URL), body)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dividends_csv").value("ticker,type\n"))
+                .andExpect(jsonPath("$.prices_csv").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String url = URL + "/" + JsonPath.read(saved, "$.id");
+        body.put("dividends_csv", "outro");
+        send(put(url), body).andExpect(status().isOk());
+        mvc.perform(get(url)).andExpect(jsonPath("$.dividends_csv").value("outro"));
+        body.remove("dividends_csv");
+        send(put(url), body).andExpect(jsonPath("$.dividends_csv").isEmpty());
+        body.put("dividends_csv", "d".repeat(5_000_001));
+        send(put(url), body).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
     void deletes() throws Exception {
         String url = URL + "/" + create("A", "x", null);
         mvc.perform(delete(url)).andExpect(status().isNoContent());
@@ -141,6 +160,11 @@ class SavedPortfolioControllerTest {
         body.put("name", name);
         body.put("csv", csv);
         body.put("prices_csv", prices);
+        return send(request, body);
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, Map<String, String> body)
+            throws Exception {
         return mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
                 .content(new ObjectMapper().writeValueAsString(body)));
     }

@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -52,7 +53,9 @@ public class SavedPortfolioController {
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Map<String, String> payload) {
         return save(payload, name -> {
-            long id = portfolios.insert(name, payload.get("csv"), payload.get("prices_csv"));
+            long id = portfolios.insert(
+                    name, payload.get("csv"), payload.get("prices_csv"),
+                    payload.get("dividends_csv"));
             return ResponseEntity.created(URI.create("/api/portfolios/" + id))
                     .body(portfolios.find(id).orElseThrow());
         });
@@ -62,7 +65,9 @@ public class SavedPortfolioController {
     public ResponseEntity<?> replace(
             @PathVariable long id, @RequestBody Map<String, String> payload) {
         return save(payload, name ->
-                portfolios.update(id, name, payload.get("csv"), payload.get("prices_csv"))
+                portfolios.update(
+                        id, name, payload.get("csv"), payload.get("prices_csv"),
+                        payload.get("dividends_csv"))
                         ? get(id)
                         : notFound());
     }
@@ -84,8 +89,8 @@ public class SavedPortfolioController {
         if (csv == null) {
             return EngineClient.error(HttpStatus.UNPROCESSABLE_ENTITY, "csv: envie a carteira");
         }
-        String prices = payload.get("prices_csv");
-        if (csv.length() > MAX_FILE || (prices != null && prices.length() > MAX_FILE)) {
+        if (Stream.of(csv, payload.get("prices_csv"), payload.get("dividends_csv"))
+                .anyMatch(file -> file != null && file.length() > MAX_FILE)) {
             return EngineClient.error(HttpStatus.UNPROCESSABLE_ENTITY,
                     "arquivo grande demais para gravar: use ate 5 MB");
         }
