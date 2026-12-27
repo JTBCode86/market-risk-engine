@@ -3,7 +3,7 @@ from datetime import date
 import streamlit as st
 
 from calculation import header, needs_portfolio
-from formatting import brl, percent
+from formatting import brl, number, percent
 from on_demand import on_demand
 from period_forms import wealth_options
 from wealth_charts import drawdown_chart, wealth_chart, wealth_table
@@ -81,16 +81,17 @@ def show(result: dict) -> None:
     warnings(result)
     fixed_income(result)
     added_income(result)
+    # sem os centavos: com eles, um valor de seis digitos aparece cortado no quadro
     final, saved, drop = st.columns(3)
     final.metric(
         "Patrimônio final",
-        brl(result["final"]),
+        f"R$ {number(result['final'], 0)}",
         f"{percent(result['total_return'])} no período",
         border=True,
     )
     saved.metric(
         "Na Selic teria sido",
-        brl(result["selic_final"]),
+        f"R$ {number(result['selic_final'], 0)}",
         f"{percent(result['selic_return'])} no período",
         border=True,
     )

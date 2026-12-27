@@ -9,7 +9,22 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Gráficos da evolução do patrimônio e da renda mensal no PDF, e a evolução dia a dia no Excel.
 - Uma parte que não pode ser calculada deixa o motivo no lugar dela, e as outras saem.
 
+### Renda fixa no patrimônio
+- O patrimônio agora inclui títulos públicos, CDB, LCI e LCA, e aceita carteiras só com renda fixa. Quem já usava a tela vai ver valores diferentes, porque esses títulos ficavam de fora.
+- Títulos públicos usam o preço de venda do Tesouro Direto em cada dia, com os juros semestrais reinvestidos. CDB, LCI e LCA rendem a taxa contratada.
+- A tela, o PDF e o Excel dizem qual regra valeu para cada título. Na API, são os campos `at_market` e `contracted`.
+- Os valores grandes da tela Patrimônio não aparecem mais cortados.
+- Um título público novo demais para o período aceita outro como substituto, como `LTN2032=LTN2031`.
+
+### Teste de referência
+- O resultado completo de três carteiras fica guardado e é comparado a cada mudança no código, com dois anos de dados públicos congelados. 61 erros colocados de propósito no cálculo foram percebidos pelos testes.
+
+### Tela Sobre
+- Explica o patrimônio com renda fixa e os relatórios, e cita as fontes da renda dos FIIs.
+
 ### Limites conhecidos
+- No patrimônio, CDB, LCI e LCA aparecem sem quedas e sem o risco do banco. A taxa de hoje vale para o período todo, e a Selic faz o papel do CDI.
+- Crédito privado e opções continuam fora do patrimônio, e impostos não são descontados.
 - A lista de relatórios guardados mostra a carteira e o formato, mas não as partes de cada arquivo.
 - Os alertas de limite ainda não aparecem nos relatórios.
 

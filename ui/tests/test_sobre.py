@@ -50,6 +50,9 @@ def test_the_examples_add_up(text):
         f"vale {brl(later)}: perda de quase R$ {number(today - later, 0)}",
         f"cerca de R$ {number(3 * 20, 0)}",
         f"1.800 + 600 = R$ {number(6000 * 0.30 + 4000 * 0.15, 0)}",
+        f"R$ 570 aparece com queda de {number((1 - 570 / 600) * 100, 0)}%",
+        # 110% da taxa de cada um dos 252 dias uteis
+        f"cerca de R$ {number(10_000 * (1 + (1.1 ** (1 / 252) - 1) * 1.1) ** 252, 0)}",
         f"consumo é {number(1200 / 1500 * 100, 0)}%",
     ):
         assert value in text, value

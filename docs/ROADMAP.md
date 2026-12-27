@@ -124,7 +124,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Relatório completo na documentação (README, REFERENCIA.md e CHANGELOG.md)
 - [x] Renda fixa no patrimônio, no motor (fixed_income_history.py): Tesouro pelo preço de mercado; CDB, LCI e LCA pela taxa contratada
 - [x] Renda fixa no patrimônio, na tela e no relatório: valor inicial, substitutos e a regra usada em cada título
-- [ ] Renda fixa no patrimônio, na documentação
+- [x] Renda fixa no patrimônio, na documentação e na tela Sobre
 
 ---
 

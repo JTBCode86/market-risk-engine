@@ -66,8 +66,8 @@ def test_asks_about_the_prices_only_when_the_user_sent_them(api):
 
 
 def test_shows_the_result():
-    app = page(RESULT)
-    assert [m.value for m in app.metric] == ["R$ 1.600,00", "R$ 1.510,00", "-10,0%"]
+    app = page(RESULT | {"final": 124_328.87})
+    assert [m.value for m in app.metric] == ["R$ 124.329", "R$ 1.510", "-10,0%"]
     assert "mais 1 aportes" not in app.caption[1].value
     assert "mais 1 aporte de" in app.caption[1].value
     assert any("voltou ao pico em 02/02/2026" in m.value for m in app.markdown)

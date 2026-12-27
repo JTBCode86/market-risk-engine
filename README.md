@@ -75,9 +75,9 @@ VaR, custo de liquidez, stress, backtesting, patrimônio com aportes, renda dos 
 
 ### Ver o patrimônio
 
-Quanto a carteira teria rendido em dois anos, com aportes mensais, contra o mesmo dinheiro na Selic.
+Quanto a carteira teria rendido em dois anos, com aportes mensais, contra o mesmo dinheiro na Selic. Entram ações, FIIs e renda fixa.
 
-![Tela Patrimônio: escolha do período e do aporte, evolução contra a Selic e maior queda](docs/img/patrimonio.gif)
+![Tela Patrimônio: escolha do período e do aporte, como a renda fixa foi calculada, evolução contra a Selic e maior queda](docs/img/patrimonio.gif)
 
 ### Ver a renda dos FIIs
 
@@ -470,7 +470,7 @@ No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos d
 - `at_market` e `contracted`: a renda fixa calculada pelo preço de mercado e a calculada pela taxa contratada.
 - `daily`: os valores de cada dia.
 
-Na renda fixa, os títulos públicos usam o preço de venda do Tesouro Direto em cada dia, com os juros semestrais reinvestidos no próprio título. CDB, LCI e LCA não têm preço de mercado aberto e rendem a taxa contratada.
+Na renda fixa, os títulos públicos usam o preço de venda do Tesouro Direto em cada dia, com os juros semestrais reinvestidos no próprio título. CDB, LCI e LCA não têm preço de mercado aberto e rendem a taxa contratada. Há um exemplo na [referência](docs/REFERENCIA.md#patrimônio-com-renda-fixa).
 
 Limites:
 

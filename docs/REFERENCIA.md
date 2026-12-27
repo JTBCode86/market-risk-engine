@@ -5,6 +5,7 @@ Telas, rotas da API e funcionamento de cada recurso. Para conhecer e instalar o 
 - [Interface](#interface)
 - [Carteiras salvas](#carteiras-salvas)
 - [Limites de VaR](#limites-de-var)
+- [Patrimônio com renda fixa](#patrimônio-com-renda-fixa)
 - [Relatórios em PDF e Excel](#relatórios-em-pdf-e-excel)
 - [Indicadores de mercado](#indicadores-de-mercado)
 - [Cache de dados](#cache-de-dados)
@@ -20,7 +21,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Retornos:** resultado diário da carteira de hoje no último ano e a distribuição dele, com o VaR e o CVaR históricos.
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções, teste de Kupiec e se elas se concentram (teste de Christoffersen e maior concentração em 20 pregões).
-- **Patrimônio:** quanto a carteira de hoje teria rendido com um valor inicial e aportes mensais, a maior queda no caminho e o mesmo dinheiro na Selic.
+- **Patrimônio:** quanto a carteira de hoje teria rendido com um valor inicial e aportes mensais, a maior queda no caminho e o mesmo dinheiro na Selic. Usa ações, FIIs e renda fixa, e diz como cada título foi calculado (veja [Patrimônio com renda fixa](#patrimônio-com-renda-fixa)).
 - **Renda:** quanto os FIIs pagaram por mês, por ano e por fundo, com a amortização separada e os meses descartados.
 - **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
@@ -98,6 +99,38 @@ O histórico é gravado no PostgreSQL a cada cálculo **feito com um nome**; sem
 
 Só entra no histórico o que você calcula: não há cálculo automático diário. Use sempre o mesmo nome para a mesma carteira.
 
+## Patrimônio com renda fixa
+
+O patrimônio refaz o passado da carteira de hoje. Para isso, cada título precisa de um valor em cada dia, e a fonte depende do tipo:
+
+| Título | Valor em cada dia | Pode cair? |
+|---|---|---|
+| Títulos públicos | preço de venda do Tesouro Direto, com os juros semestrais reinvestidos no próprio título | sim, quando os juros sobem |
+| CDB, LCI e LCA prefixados | taxa contratada, por dia útil | não |
+| CDB, LCI e LCA em % do CDI ou CDI + taxa | Selic do dia, no lugar do CDI, com a taxa contratada | não |
+| CDB, LCI e LCA de IPCA + taxa | IPCA, com a projeção do Focus no mês ainda não publicado, mais a taxa contratada | só se a deflação superar a taxa |
+
+Exemplo com um título público que ainda não existia no começo do período e um CDB:
+
+```powershell
+$titulos = "asset_type,ticker,quantity,price,maturity,rate,index`nRENDA_FIXA,LTN2032,10,520,2032-01-01,,`nRENDA_FIXA,CDB BANCO,5,1000,2029-06-15,1.10,CDI"
+$patrimonio = @{ csv = $titulos; months = 24; monthly = 500; proxies = "LTN2032=LTN2031" } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/portfolio/wealth -Method Post -ContentType application/json -Body $patrimonio | Select-Object start, end, invested, final, selic_final, at_market, contracted, proxies
+```
+
+- **Substituto:** antes do primeiro preço do título, valem as variações de outro título público, indicado em `proxies`. Prefira um do mesmo tipo e de vencimento próximo: um título mais longo oscila mais. Sem o substituto, a resposta é um erro 422 que diz desde quando há preços.
+- **Nome do título:** o tipo e o ano bastam, como `LTN2031` ou `NTNBP2035`. Se houver mais de um vencimento no ano, use a data inteira: `LTN 2031-01-01`.
+- **Datas:** com títulos públicos, só contam os dias em que o Tesouro e as ações têm preço.
+- **CDBs com o mesmo `ticker`** e contratos diferentes aparecem separados, com o vencimento e a taxa no nome.
+- **Títulos vencidos** até o fim do período são recusados.
+
+O que este cálculo não mostra:
+
+- **O risco do banco:** CDB, LCI e LCA aparecem sem quedas porque não têm preço aberto, e não porque sejam livres de risco. No VaR, eles são marcados a mercado pelos juros.
+- **A taxa da época:** a taxa contratada de hoje vale para o período todo, mesmo antes da data da aplicação.
+- **A diferença entre o CDI e a Selic:** o CDI fica cerca de 0,1 ponto ao ano abaixo dela.
+- **Impostos e custos**, inclusive a diferença entre o preço de compra e o de venda do Tesouro.
+
 ## Relatórios em PDF e Excel
 
 `POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem a carteira e devolvem um arquivo. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
@@ -122,7 +155,7 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -C
 | Parte | O que traz | Campos opcionais |
 |---|---|---|
 | `risk` | posições, VaR, CVaR, custo de liquidez, backtest, stress, renda fixa, crédito e opções | `scenarios_csv` |
-| `wealth` | patrimônio com aportes contra a Selic, maior queda e evolução | `wealth_months` (de 1 a 120; sem ele, 12), `monthly` (aporte), `initial` (valor inicial), `proxies` e `csv_adjusted` |
+| `wealth` | patrimônio com aportes contra a Selic, maior queda, evolução e a regra usada na renda fixa | `wealth_months` (de 1 a 120; sem ele, 12), `monthly` (aporte), `initial` (valor inicial), `proxies` e `csv_adjusted` |
 | `income` | renda dos FIIs por mês, por fundo e por ano, e os meses descartados | `income_months` (de 1 a 120; sem ele, 12) |
 
 `prices_csv` vale para o risco e o patrimônio. Quando ele traz ações ou FIIs da carteira, o patrimônio precisa de `csv_adjusted`, que diz se os preços já são ajustados por proventos.

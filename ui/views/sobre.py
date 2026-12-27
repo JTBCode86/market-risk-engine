@@ -124,6 +124,16 @@ CHECKS = [
         "patrimonio",
     ),
     Card(
+        "Patrimônio com renda fixa",
+        "Os títulos públicos entram pelo preço do Tesouro Direto em cada dia, e por isso podem "
+        "cair no caminho. CDB, LCI e LCA não têm preço de mercado aberto e rendem a taxa "
+        "contratada.",
+        "um Tesouro Prefixado comprado por R$ 600 que hoje vale R$ 570 aparece com queda de 5%, "
+        "mesmo que pague o combinado no vencimento. Já R$ 10.000 em um CDB de 110% do CDI, com o "
+        "CDI a 10% no ano, viram cerca de R$ 11.105.",
+        "patrimonio",
+    ),
+    Card(
         "Renda",
         "Soma o que os FIIs da carteira pagaram por mês e separa a amortização, que é a devolução "
         "de parte do dinheiro investido.",
@@ -138,6 +148,14 @@ CHECKS = [
         "de R$ 1.500, o limite estourou.",
         "limites",
     ),
+    Card(
+        "Relatórios",
+        "Junta em um PDF ou Excel as partes que você escolher: risco, patrimônio e renda dos FIIs. "
+        "O arquivo é gerado em segundo plano, e a tela fica livre.",
+        "para guardar o mês, peça as três partes com 2 anos de patrimônio e 1 ano de renda. Se uma "
+        "delas não puder ser calculada, o motivo aparece no lugar dela, e as outras saem.",
+        "relatorios",
+    ),
 ]
 SCREENS = {
     "var": "VaR",
@@ -147,6 +165,7 @@ SCREENS = {
     "patrimonio": "Patrimônio",
     "renda": "Renda",
     "limites": "Limites",
+    "relatorios": "Relatórios",
 }
 
 
@@ -194,7 +213,8 @@ text(
     "- Quanto posso perder em um dia ruim? E em uma crise?\n"
     "- Quais posições trazem mais risco, e quais protegem a carteira?\n"
     "- O risco está dentro do que eu aceito?\n"
-    "- Dá para confiar nesse cálculo?"
+    "- Dá para confiar nesse cálculo?\n"
+    "- Quanto a carteira teria rendido no passado, e quanto os FIIs pagaram?"
 )
 text(
     "É um projeto de estudo, para quem quer aprender risco de mercado vendo a conta funcionar com "
@@ -213,8 +233,9 @@ with checks:
 
 st.subheader("O que o modelo não vê")
 text(
-    "- **O futuro:** os cálculos usam o último ano. Uma crise maior que as desse período só "
-    "aparece no stress.\n"
+    "- **O futuro:** os cálculos de risco usam o último ano, e uma crise maior que as desse "
+    "período só aparece no stress. O patrimônio mostra o passado, e não quanto a carteira vai "
+    "render.\n"
     "- **O calote:** o risco de a empresa ou o banco não pagar fica de fora.\n"
     "- **A falta de comprador:** supõe que tudo pode ser vendido pelo preço de mercado.\n"
     "- **Quedas extremas:** o paramétrico e o Monte Carlo usam a curva normal, que as subestima."
@@ -226,12 +247,12 @@ st.warning(
 
 st.subheader("De onde vêm os dados")
 text(
-    "Só de fontes gratuitas: juros do [Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/"
+    "Só de fontes gratuitas: juros e preços dos títulos do [Tesouro Direto](https://www.tesourotransparente.gov.br/ckan/"
     "dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto), inflação e CDI do IBGE e do Banco "
-    "Central, e, da CVM, preços de [debêntures](https://dados.cvm.gov.br/dataset/fi-doc-cda) e "
+    "Central, e, da CVM, preços de [debêntures](https://dados.cvm.gov.br/dataset/fi-doc-cda), "
     "cotas dos [fundos que copiam o Ibovespa](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario), "
-    "usadas no beta das ações. Os "
-    "dados do Tesouro e da CVM são abertos, com licença ODbL. Os preços de ações e FIIs vêm do seu "
+    "usadas no beta das ações, e a [renda dos FIIs](https://dados.cvm.gov.br/dataset/"
+    "fii-doc-inf_mensal). Os dados do Tesouro e da CVM são abertos, com licença ODbL. Os preços de ações e FIIs vêm do seu "
     "arquivo ou da sua chave da EODHD; os da carteira de exemplo são fictícios."
 )
 text(
