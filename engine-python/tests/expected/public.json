@@ -887,6 +887,8 @@
    {"ticker": "HGLG11", "months": 24, "gaps": 1},
    {"ticker": "RBVA11", "months": 23, "gaps": 2}
   ],
+  "at_market": [],
+  "contracted": [],
   "daily": [
    {"day": "2024-12-23", "value": 22500.0, "invested": 22500.0, "selic": 22500.0, "drawdown": 0.0},
    {"day": "2024-12-24", "value": 22500.598502165936, "invested": 22500.0, "selic": 22510.240425, "drawdown": 0.0},

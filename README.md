@@ -285,7 +285,7 @@ Além deles, o CI:
 - analisa a segurança do código com o CodeQL;
 - só publica as imagens depois que os testes e essa verificação passam.
 
-**Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 56 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
+**Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 61 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
 
 **Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
 
@@ -455,9 +455,9 @@ Limites:
 `POST /api/portfolio/wealth` recebe o mesmo corpo do VaR e mostra quanto a carteira de hoje teria rendido no passado, contra o mesmo dinheiro na Selic. Todos os campos abaixo são opcionais:
 
 - `months`: tamanho do período, de 1 a 120 meses. O padrão é 12.
-- `initial`: valor aplicado no primeiro dia. O padrão é o valor atual das ações e FIIs.
+- `initial`: valor aplicado no primeiro dia. O padrão é o valor atual das ações, dos FIIs e da renda fixa.
 - `monthly`: aporte no primeiro pregão de cada mês. O padrão é zero.
-- `proxies`: substitutos de ativos novos demais, como `NOVO3=ANTIGO3, OUTRO11=FUNDO11`. Antes do primeiro preço do ativo, valem as variações do substituto.
+- `proxies`: substitutos de ativos novos demais, como `NOVO3=ANTIGO3, OUTRO11=FUNDO11`. Antes do primeiro preço do ativo, valem as variações do substituto. O substituto de um título público é outro título público, como `LTN2032=LTN2031`.
 - `csv_adjusted`: se os preços de `prices_csv` já são ajustados por proventos (`true` ou `false`). É obrigatório quando esses preços são usados.
 
 No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos de hoje. A resposta traz:
@@ -467,11 +467,15 @@ No primeiro pregão de cada mês, depois do aporte, a carteira volta aos pesos d
 - `max_drawdown`: a maior queda desde um pico, com as datas do pico, do fundo e da volta. Os aportes também não entram, para não esconder a perda.
 - `proxies`, `without_income` e `excluded`: os substitutos usados, os ativos sem proventos no resultado e as posições que ficaram de fora.
 - `income_added`: os FIIs com preços puros que tiveram a [renda informada à CVM](#renda-dos-fiis) somada e reinvestida, com os meses sem valor confiável.
+- `at_market` e `contracted`: a renda fixa calculada pelo preço de mercado e a calculada pela taxa contratada.
 - `daily`: os valores de cada dia.
+
+Na renda fixa, os títulos públicos usam o preço de venda do Tesouro Direto em cada dia, com os juros semestrais reinvestidos no próprio título. CDB, LCI e LCA não têm preço de mercado aberto e rendem a taxa contratada.
 
 Limites:
 
-- Só ações e FIIs entram, e só posições compradas. Opções e crédito não têm histórico de preços, e a renda fixa ainda não foi incluída.
+- Só entram ações, FIIs e renda fixa, e só posições compradas. Opções e crédito privado não têm histórico de preços.
+- A taxa de hoje do CDB, da LCI e da LCA vale para o período todo, mesmo antes da data da aplicação, e o CDI é aproximado pela Selic, que fica cerca de 0,1 ponto ao ano acima dele. Esses títulos aparecem sem quedas, o que não quer dizer que não tenham risco.
 - Custos, impostos e o preço de compra e venda não são descontados.
 - Os preços da EODHD já são ajustados por proventos. Com preços puros no CSV, a renda e a amortização dos FIIs são somadas no último pregão de cada mês, porque o informe não traz a data do pagamento. Os proventos das ações ficam de fora, e o resultado avisa. Se o fundo dividiu ou agrupou cotas no período, os preços do CSV precisam já estar corrigidos por isso.
 - A carteira foi escolhida já sabendo o que aconteceu, e por isso o resultado tende a parecer melhor do que seria. Ele não diz quanto ela vai render.

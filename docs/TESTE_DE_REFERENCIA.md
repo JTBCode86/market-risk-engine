@@ -45,7 +45,7 @@ O comando mostra o mesmo resumo e grava o resultado novo. Os arquivos de `tests/
 
 ## Prova com erros propositais
 
-Um teste que nunca falha não prova nada. Por isso, 56 erros plausíveis foram colocados no cálculo, um por vez, em uma cópia do código. Exemplos: esquecer a raiz do tempo no prazo de 10 dias, trocar o sinal do DV01 e ignorar a divisão de cotas de um FII.
+Um teste que nunca falha não prova nada. Por isso, 61 erros plausíveis foram colocados no cálculo, um por vez, em uma cópia do código. Exemplos: esquecer a raiz do tempo no prazo de 10 dias, trocar o sinal do DV01 e ignorar a divisão de cotas de um FII.
 
 | Rodada | Erros | Percebidos pela referência |
 |---|---|---|
@@ -59,6 +59,8 @@ A terceira rodada é a medida mais honesta, porque a `variety` foi feita sabendo
 - **Prêmio da curva pré depois da última LTN e versão antiga de um informe de FII:** com as curvas do Tesouro, esse prêmio é sempre zero, e o recorte não tem informes corrigidos. Os testes comuns percebem os dois.
 - **Janela da concentração de exceções e VaR negativo no backtesting:** nenhum teste percebia. O cálculo estava certo, e ganhou os dois testes que faltavam.
 
+Quando a renda fixa entrou no patrimônio, foram criados mais 5 erros, como esquecer os juros semestrais e calcular 110% do CDI como 100%. A referência percebeu todos.
+
 Resultado final:
 
 | Área | Erros | Percebidos pela referência | Só por um teste comum |
@@ -70,9 +72,9 @@ Resultado final:
 | Backtesting | 4 | 2 | 2 |
 | Stress | 3 | 3 | 0 |
 | Liquidez | 2 | 2 | 0 |
-| Patrimônio | 7 | 7 | 0 |
+| Patrimônio | 12 | 12 | 0 |
 | Renda | 5 | 4 | 1 |
-| **Total** | **56** | **52** | **4** |
+| **Total** | **61** | **57** | **4** |
 
 Para repetir, em `engine-python`:
 

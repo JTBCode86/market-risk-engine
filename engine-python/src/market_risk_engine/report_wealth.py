@@ -57,7 +57,7 @@ def _note(wealth: WealthReport) -> str:
         )
     ]
     if wealth.excluded:
-        parts.append(f"Ficaram de fora, por não serem ações nem FIIs: {_names(wealth.excluded)}.")
+        parts.append(f"Ficaram de fora, por não terem histórico de preços: {_names(wealth.excluded)}.")
     parts += [
         f"{p.ticker} só tem preços desde {p.until:%d/%m/%Y}; antes disso, foram usadas as "
         f"variações de {p.proxy}, o que é uma suposição."

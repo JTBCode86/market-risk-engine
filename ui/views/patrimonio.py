@@ -17,8 +17,8 @@ def warnings(result: dict) -> None:
     """O que torna o resultado diferente da carteira inteira ou dos dados reais."""
     if result["excluded"]:
         st.info(
-            f"Ficaram de fora: {', '.join(result['excluded'])}. Por enquanto, o cálculo só usa "
-            "ações e FIIs."
+            f"Ficaram de fora: {', '.join(result['excluded'])}. O cálculo só usa ações, FIIs e "
+            "renda fixa."
         )
     for item in result["proxies"]:
         st.warning(

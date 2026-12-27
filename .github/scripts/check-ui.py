@@ -1,8 +1,8 @@
 """Usa todas as telas com a API de verdade, dentro da imagem da interface.
 
 Os testes de `ui/tests` usam uma API falsa. Aqui, um campo que mude de nome na API ou um arquivo que
-falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios; so a tela Mercado usa a
-internet, e uma fonte fora do ar nao reprova.
+falte na imagem aparece como erro. Os tickers DEMO tem precos ficticios; so as telas Mercado e
+Patrimonio (pela Selic) usam a internet, e uma fonte fora do ar nao reprova.
 """
 
 import os
@@ -48,6 +48,19 @@ def check_market() -> None:
         print(f"aviso: indicadores fora do ar: {error}")
         return
     assert len(view("mercado", {}).metric) == 5 - len(market["missing"])
+
+
+def check_wealth(state: dict) -> None:
+    """Com o Banco Central fora do ar, nao ha Selic para comparar; outro erro reprova."""
+    try:
+        # se der certo, as taxas ficam guardadas, e a tela nao depende mais da internet
+        api("POST", "portfolio/wealth", json=state["portfolio_file"]["payload"], timeout=150)
+    except ApiError as error:
+        assert error.status == 502, error
+        print(f"aviso: Selic fora do ar: {error}")
+        return
+    wealth = click(view("patrimonio", state), "Calcular patrimônio", "patrimonio")
+    assert len(wealth.metric) == 3 and wealth.session_state["wealth"]["contributions"] == 12
 
 
 def check_excel_file() -> None:
@@ -174,8 +187,7 @@ def main() -> None:
     assert any("mercado fictício" in c.value for c in stress.caption)
     backtest = click(view("backtesting", state), "Calcular backtesting", "backtesting")
     assert len(backtest.metric) == 3
-    wealth = click(view("patrimonio", state), "Calcular patrimônio", "patrimonio")
-    assert len(wealth.metric) == 3 and wealth.session_state["wealth"]["contributions"] == 12
+    check_wealth(state)
     # FII DEMO: renda ficticia, sem baixar nada
     income = click(view("renda", state), "Calcular renda", "renda")
     assert income.session_state["income"]["demo"] and len(income.metric) == 3

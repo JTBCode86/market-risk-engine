@@ -96,7 +96,7 @@ def calculate(name: str, cache_dir: Path) -> dict:
         text, prices, options = PUBLIC, PUBLIC_PRICES, {"csv_adjusted": False}
     elif name == "variety":
         text, prices = VARIETY, VARIETY_PRICES
-        options = {"csv_adjusted": False, "proxies": "NOVO3=ABCD3"}
+        options = {"csv_adjusted": False, "proxies": "NOVO3=ABCD3, NTNBP2040=NTNBP2035"}
     portfolio = Portfolio.from_csv(StringIO(text))
     sources = frozen_sources(cache_dir, fictitious_prices(prices) if prices else None)
     reports = {
