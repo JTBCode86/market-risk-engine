@@ -9,7 +9,9 @@ from calculation import header, needs_portfolio
 from client import ApiError, api, download
 from formatting import number
 from monitoring import TIMEZONE
+from period_forms import income_period, wealth_options
 
+PARTS = {"risk": "Risco", "wealth": "Patrimônio", "income": "Renda dos FIIs"}
 FORMATS = {"pdf": "PDF", "excel": "Excel"}
 ICONS = {"pdf": ":material/picture_as_pdf:", "excel": ":material/table_view:"}
 EXTENSIONS = {"pdf": "pdf", "excel": "xlsx"}
@@ -23,19 +25,53 @@ def show_generate() -> None:
         return
     with st.container(border=True):
         st.markdown(f"##### Novo relatório: {current['name'] or 'carteira sem nome'}")
+        parts = st.pills(
+            "O que incluir",
+            list(PARTS),
+            selection_mode="multi",
+            default=["risk"],
+            format_func=PARTS.get,
+        )
+        options = part_options(current, parts)
         format_ = st.segmented_control(
             "Formato", list(FORMATS), default="pdf", required=True, format_func=FORMATS.get
         )
         st.caption("O PDF traz um resumo para leitura; o Excel, todos os casos, uma aba por assunto.")
         if not st.button("Gerar relatório", type="primary", icon=":material/note_add:"):
             return
-    payload = current["payload"] | {"portfolio": current["name"], "format": format_}
+        if not parts:
+            st.error("Escolha pelo menos uma parte para o relatório.")
+            return
+        if "csv_adjusted" in options and options["csv_adjusted"] is None:
+            # sem isso, o arquivo sairia sem o patrimonio
+            st.error("Diga se os preços que você enviou já são ajustados por proventos.")
+            return
+    payload = current["payload"] | options
+    payload |= {"parts": ",".join(parts), "portfolio": current["name"], "format": format_}
     try:
         api("POST", "reports", json=payload)
     except ApiError as e:
         st.error(str(e))
         return
     done("Relatório pedido. Você pode sair desta tela enquanto ele é gerado.")
+
+
+def part_options(current: dict, parts: list[str]) -> dict:
+    """As escolhas de cada parte, com os nomes que o relatorio usa."""
+    options = {}
+    if "wealth" in parts:
+        st.markdown("**Patrimônio**")
+        options = wealth_options(current)
+        options["wealth_months"] = options.pop("months")
+    if "income" in parts:
+        st.markdown("**Renda dos FIIs**")
+        options["income_months"] = income_period()
+    if len(parts) > 1:
+        st.caption(
+            "Sai tudo em um arquivo. Se uma parte não puder ser calculada, ele traz o motivo no "
+            "lugar dela."
+        )
+    return options
 
 
 @st.fragment(run_every="3s")
