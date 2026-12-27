@@ -21,6 +21,7 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções, teste de Kupiec e se elas se concentram (teste de Christoffersen e maior concentração em 20 pregões).
 - **Patrimônio:** quanto a carteira de hoje teria rendido com um valor inicial e aportes mensais, a maior queda no caminho e o mesmo dinheiro na Selic.
+- **Renda:** quanto os FIIs pagaram por mês, por ano e por fundo, com a amortização separada e os meses descartados.
 - **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
 - **Relatórios:** pede o relatório da carteira em PDF ou Excel, que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).

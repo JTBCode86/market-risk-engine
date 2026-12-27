@@ -176,6 +176,9 @@ def main() -> None:
     assert len(backtest.metric) == 3
     wealth = click(view("patrimonio", state), "Calcular patrimônio", "patrimonio")
     assert len(wealth.metric) == 3 and wealth.session_state["wealth"]["contributions"] == 12
+    # FII DEMO: renda ficticia, sem baixar nada
+    income = click(view("renda", state), "Calcular renda", "renda")
+    assert income.session_state["income"]["demo"] and len(income.metric) == 3
 
     check_reports(state)
 

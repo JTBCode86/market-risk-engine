@@ -3,6 +3,7 @@
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## Próxima versão
+- Tela Renda: quanto os FIIs pagaram, com a amortização separada, pelos dados da CVM (`POST /api/portfolio/income`). Com preços puros, essa renda também entra no patrimônio.
 - Tela Patrimônio: quanto a carteira teria rendido com aportes mensais, a maior queda e o mesmo dinheiro na Selic (`POST /api/portfolio/wealth`).
 - Backtesting: teste de Christoffersen, que diz se as exceções vêm em dias seguidos, e o trecho de 20 pregões com mais exceções.
 - Relatório em PDF com o logotipo e o nome do sistema no topo.

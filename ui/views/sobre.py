@@ -124,6 +124,14 @@ CHECKS = [
         "patrimonio",
     ),
     Card(
+        "Renda",
+        "Soma o que os FIIs da carteira pagaram por mês e separa a amortização, que é a devolução "
+        "de parte do dinheiro investido.",
+        "100 cotas que pagam R$ 0,80 por mês rendem R$ 960 em um ano. Se o fundo devolve mais "
+        "R$ 5 por cota, os R$ 500 não são renda.",
+        "renda",
+    ),
+    Card(
         "Limites",
         "Você define o VaR máximo que aceita, e o sistema mostra quanto dele já está em uso.",
         "com limite de R$ 1.500 e VaR de R$ 1.200, o consumo é 80%: hora de prestar atenção. Acima "
@@ -137,6 +145,7 @@ SCREENS = {
     "stress": "Stress",
     "backtesting": "Backtesting",
     "patrimonio": "Patrimônio",
+    "renda": "Renda",
     "limites": "Limites",
 }
 

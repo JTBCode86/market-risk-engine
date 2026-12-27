@@ -6,7 +6,7 @@ from stress_report import EFFECTS, scenario_table
 
 EXAMPLE = (UI / "carteira_demo.csv").read_text(encoding="utf-8")
 PAGES = ["sobre", "mercado", "carteira", "var", "retornos", "stress", "backtesting"]
-PAGES += ["patrimonio", "comparar", "limites", "relatorios"]
+PAGES += ["patrimonio", "renda", "comparar", "limites", "relatorios"]
 PORTFOLIO = {"payload": {"csv": "x"}, "name": "Minha", "summary": {}}
 
 
@@ -84,8 +84,9 @@ def test_every_page_links_to_its_neighbours(api):
         ["Anterior: VaR", "Próxima: Stress"],
         ["Anterior: Retornos", "Próxima: Backtesting"],
         ["Anterior: Stress", "Próxima: Patrimônio"],
-        ["Anterior: Backtesting", "Próxima: Comparar"],
-        ["Anterior: Patrimônio", "Próxima: Limites"],
+        ["Anterior: Backtesting", "Próxima: Renda"],
+        ["Anterior: Patrimônio", "Próxima: Comparar"],
+        ["Anterior: Renda", "Próxima: Limites"],
         ["Anterior: Comparar", "Próxima: Relatórios"],
         ["Anterior: Limites"],
     ]

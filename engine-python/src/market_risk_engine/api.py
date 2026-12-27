@@ -15,6 +15,8 @@ from market_risk_engine import __version__
 from market_risk_engine.backtest import BacktestReport, compute_backtest
 from market_risk_engine.curve_data import CurveSourceError, default_cache_dir
 from market_risk_engine.cvm_data import CvmPriceProvider, CvmSourceError
+from market_risk_engine.fund_income import FundIncomeProvider
+from market_risk_engine.income import IncomeReport, compute_income
 from market_risk_engine.index_data import IndexProvider, IndexSourceError
 from market_risk_engine.indicators import IndicatorProvider, MarketIndicators
 from market_risk_engine.market_data import (
@@ -36,7 +38,9 @@ from market_risk_engine.treasury_curves import TreasuryCurveProvider
 from market_risk_engine.var_report import VarReport, compute_var_report
 from market_risk_engine.wealth import WealthReport, compute_wealth
 
-Report = TypeVar("Report", VarReport, BacktestReport, StressReport, RiskReport, WealthReport)
+Report = TypeVar(
+    "Report", VarReport, BacktestReport, StressReport, RiskReport, WealthReport, IncomeReport
+)
 
 EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -66,6 +70,10 @@ class VarPayload(CsvPayload):
 class StressPayload(VarPayload):
     scenarios_csv: str | None = None
     """Cenarios extras: coluna `name` e uma por choque (ver StressScenario)."""
+
+
+class IncomePayload(VarPayload):
+    months: int = Field(default=12, ge=1, le=120)
 
 
 class WealthPayload(VarPayload):
@@ -102,6 +110,10 @@ def get_index_provider() -> IndexProvider:
 
 def get_cvm_provider() -> CvmPriceProvider:
     return CvmPriceProvider(default_cache_dir())
+
+
+def get_fund_income_provider() -> FundIncomeProvider:
+    return FundIncomeProvider(default_cache_dir())
 
 
 def get_market_index_provider() -> MarketIndexProvider:
@@ -144,12 +156,15 @@ def get_sources(
     indexes: Annotated[IndexProvider, Depends(get_index_provider)],
     cvm: Annotated[CvmPriceProvider, Depends(get_cvm_provider)],
     market_index: Annotated[MarketIndexProvider, Depends(get_market_index_provider)],
+    fund_income: Annotated[FundIncomeProvider, Depends(get_fund_income_provider)],
 ) -> MarketSources:
     try:
         csv = CsvPriceProvider(StringIO(payload.prices_csv)) if payload.prices_csv else None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return MarketSources(PriceRouter(csv, online), curves, indexes, cvm, market_index)
+    return MarketSources(
+        PriceRouter(csv, online), curves, indexes, cvm, market_index, fund_income
+    )
 
 
 @app.post("/portfolio/var")
@@ -172,6 +187,13 @@ def portfolio_wealth(
 ) -> WealthReport:
     options = payload.model_dump(exclude={"csv", "prices_csv"})
     return _compute(partial(compute_wealth, **options), payload, sources)
+
+
+@app.post("/portfolio/income")
+def portfolio_income(
+    payload: IncomePayload, sources: Annotated[MarketSources, Depends(get_sources)]
+) -> IncomeReport:
+    return _compute(partial(compute_income, months=payload.months), payload, sources)
 
 
 @app.post("/portfolio/stress")

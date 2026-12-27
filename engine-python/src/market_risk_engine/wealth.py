@@ -3,6 +3,9 @@
 So acoes e FIIs entram: opcoes e credito nao tem historico de precos. No fechamento do primeiro
 pregao de cada mes entra o aporte e a carteira volta aos pesos de hoje; no resto do mes, os pesos
 andam com os precos. Custos e impostos ficam de fora.
+
+O preco ajustado ja traz os proventos. Com precos puros, a renda e a amortizacao dos FIIs, da CVM,
+sao reinvestidas no proprio fundo; os proventos das acoes ficam de fora.
 """
 
 from __future__ import annotations
@@ -13,9 +16,10 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from market_risk_engine.market_data import PriceRouter
+from market_risk_engine.fund_income import FundIncome, shift_month
+from market_risk_engine.market_data import PriceRouter, is_demo
 from market_risk_engine.market_history import STOCK_TYPES, MarketSources
-from market_risk_engine.portfolio import Portfolio
+from market_risk_engine.portfolio import AssetType, Portfolio
 from market_risk_engine.returns import clean_prices
 
 # feriados e fins de semana no comeco do periodo nao contam como falta de historico
@@ -28,6 +32,17 @@ class AppliedProxy:
     proxy: str
     until: date
     """Primeiro preco do proprio ativo: antes dele, valem as variacoes do substituto."""
+
+
+@dataclass(frozen=True)
+class AddedIncome:
+    """Um FII com preco puro que teve a renda da CVM somada."""
+
+    ticker: str
+    months: int
+    """Meses com renda ou amortizacao somada."""
+    gaps: int
+    """Meses sem um valor confiavel, que contaram como zero."""
 
 
 @dataclass(frozen=True)
@@ -74,6 +89,7 @@ class WealthReport:
     proxies: list[AppliedProxy]
     without_income: list[str]
     """Ativos com precos sem ajuste: os proventos deles nao entram no resultado."""
+    income_added: list[AddedIncome]
     daily: list[WealthDay]
 
 
@@ -97,6 +113,9 @@ def compute_wealth(
     start = pd.Timestamp(end) - pd.DateOffset(months=months)
     raw = sources.prices.get_prices(names, start.date(), end).sort_index()
     raw = raw.where(raw > 0)
+    funds = _raw_funds(portfolio, substitutes, unadjusted)
+    raw, added = _reinvest_income(raw, sources, funds, start.date(), end)
+    with_income = {item.ticker for item in added}
     prices, applied = _fill_start(raw, list(amounts.index), substitutes, start)
     prices = clean_prices(prices, min_obs=2).dropna(how="any")
 
@@ -132,7 +151,8 @@ def compute_wealth(
         weights={str(t): float(w) for t, w in weights.items()},
         excluded=[p.ticker for p in portfolio.positions if p.asset_type not in STOCK_TYPES],
         proxies=applied,
-        without_income=[name for name in unadjusted if name in used],
+        without_income=[t for t in unadjusted if t in used and t not in with_income],
+        income_added=[item for item in added if item.ticker in used],
         daily=[
             WealthDay(d.date(), float(v), float(i), float(s), float(q))
             for d, v, i, s, q in zip(days, value, invested, saved, drawdown, strict=True)
@@ -184,6 +204,50 @@ def _unadjusted(sources: MarketSources, names: list[str], csv_adjusted: bool | N
             "informe em csv_adjusted se os precos enviados ja sao ajustados por proventos"
         )
     return [] if csv_adjusted else from_csv
+
+
+def _raw_funds(
+    portfolio: Portfolio, substitutes: dict[str, str], unadjusted: list[str]
+) -> list[str]:
+    """Os FIIs com preco puro, inclusive os substitutos deles."""
+    funds = {p.ticker for p in portfolio.positions if p.asset_type is AssetType.FII}
+    funds |= {proxy for ticker, proxy in substitutes.items() if ticker in funds}
+    return [name for name in unadjusted if name in funds and not is_demo(name)]
+
+
+def _reinvest_income(
+    raw: pd.DataFrame, sources: MarketSources, funds: list[str], start: date, end: date
+) -> tuple[pd.DataFrame, list[AddedIncome]]:
+    """Troca o preco puro pelo valor de quem reinveste no fundo tudo o que ele paga."""
+    if not funds:
+        return raw, []
+    first = start.replace(day=1)
+    histories = sources.fund_income.get_income(funds, first, shift_month(end, 0))
+    prices, added = raw.copy(), []
+    for ticker, history in histories.items():
+        own = raw[ticker].dropna()
+        prices[ticker], months = _total_return(own, history)
+        gaps = sum(
+            m.problem is not None
+            for m in history.months
+            if len(own) and shift_month(own.index[0].date(), 0) <= m.month
+        )
+        added.append(AddedIncome(ticker, months, gaps))
+    return prices, added
+
+
+def _total_return(price: pd.Series, history: FundIncome) -> tuple[pd.Series, int]:
+    """O informe nao traz a data do pagamento: vale o ultimo pregao do mes."""
+    last_days = {day.to_period("M"): day for day in price.index}
+    growth = pd.Series(1.0, index=price.index)
+    months = 0
+    for m in history.months:
+        day = last_days.get(pd.Period(m.month, "M"))
+        paid = m.income + m.amortization
+        if day is not None and paid:
+            growth[day] = 1 + paid / price[day]
+            months += 1
+    return price * growth.cumprod(), months
 
 
 def _fill_start(

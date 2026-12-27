@@ -13,7 +13,8 @@ RESULT = {
     "start": "2026-01-02", "end": "2026-02-02", "initial": 1000.0, "monthly": 500.0,
     "contributions": 1, "invested": 1500.0, "final": 1600.0, "selic_final": 1510.0,
     "total_return": 0.1, "selic_return": 0.01, "max_drawdown": DROP, "weights": {"AAA": 1.0},
-    "excluded": [], "proxies": [], "without_income": [], "daily": DAILY,
+    "excluded": [], "proxies": [], "without_income": [], "income_added": [],
+    "daily": DAILY,
 }  # fmt: skip
 
 
@@ -80,6 +81,11 @@ def test_shows_the_result():
             {"proxies": [{"ticker": "NOVO3", "proxy": "ANTIGO3", "until": "2026-01-05"}]},
             "warning",
             "só tem preços desde 05/01/2026",
+        ),
+        (
+            {"income_added": [{"ticker": "HGLG11", "months": 10, "gaps": 2}]},
+            "info",
+            "Em 2 meses não havia",
         ),
         ({"max_drawdown": None}, "info", "não ficou abaixo do pico"),
         ({"max_drawdown": DROP | {"recovered": None}}, "markdown", "ainda não tinha voltado"),
