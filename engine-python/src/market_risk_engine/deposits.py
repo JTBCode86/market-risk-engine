@@ -1,7 +1,7 @@
-"""CDB, LCI e LCA com pagamento unico no vencimento, marcados a mercado pelas curvas da B3.
+"""CDB, LCI e LCA com pagamento unico no vencimento, marcados a mercado pelas curvas do Tesouro.
 
-Desconta pela curva DI (ou IPCA), sem spread de credito do banco: o valor tende a ficar acima do
-que o mercado pagaria por emissores de maior risco. Impostos nao entram na conta.
+Desconta pela curva prefixada (ou IPCA), sem spread de credito do banco: o valor tende a ficar
+acima do que o mercado pagaria por emissores de maior risco. Impostos nao entram na conta.
 """
 
 from __future__ import annotations
