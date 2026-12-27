@@ -4,7 +4,7 @@ from io import StringIO
 
 import pytest
 from frozen_market import AS_OF, frozen_sources
-from reference import EXAMPLE, PUBLIC, fictitious_prices
+from reference import EXAMPLE, PUBLIC, PUBLIC_PRICES, fictitious_prices
 
 from market_risk_engine.backtest import compute_backtest
 from market_risk_engine.credit_marking import SpreadSource
@@ -32,7 +32,7 @@ def test_the_example_portfolio_is_calculated_without_the_internet(tmp_path):
 def test_real_codes_use_the_public_data(tmp_path):
 
 
-    sources = frozen_sources(tmp_path, fictitious_prices())
+    sources = frozen_sources(tmp_path, fictitious_prices(PUBLIC_PRICES))
     portfolio = Portfolio.from_csv(StringIO(PUBLIC))
     (credit,) = compute_var_report(portfolio, sources, AS_OF).credit
     assert credit.spread_source is SpreadSource.CVM

@@ -27,9 +27,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from frozen_market import AS_OF, FOLDER, fictitious_ipca
 
-# uma debenture com muitos fundos e dois FIIs: o RBVA11 dividiu as cotas em maio de 2025
+# uma debenture com muitos fundos e tres FIIs: o RBVA11 dividiu as cotas em maio de 2025, e o
+# AUGM11 devolve parte do capital quase todo mes
 DEBENTURES = ["CPLDA1"]
-FUNDS = ["HGLG11", "RBVA11"]
+FUNDS = ["HGLG11", "RBVA11", "AUGM11"]
 # a fonte limita o ritmo dos downloads
 PAUSE_SECONDS = market_index.PAUSE_SECONDS
 

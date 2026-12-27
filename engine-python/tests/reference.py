@@ -1,4 +1,4 @@
-"""Teste de referencia: o resultado completo de duas carteiras, guardado em `tests/expected`.
+"""Teste de referencia: o resultado completo de tres carteiras, guardado em `tests/expected`.
 
 O mercado e sempre o de `frozen_market`. Se um numero mudar, foi o calculo que mudou.
 """
@@ -33,11 +33,33 @@ FII,HGLG11,10,160,,,,,
 FII,RBVA11,100,9,,,,,
 DEBENTURE,CPLDA1,20,1000,2030-12-15,0.012,CDI+,1000,6
 """
+PUBLIC_PRICES = {"ABCD3": 40, "HGLG11": 160, "RBVA11": 9}
+# o que falta nas outras duas: posicao repetida, acao nova com substituto, os demais titulos e
+# indexadores, credito em parcelas, FII com amortizacao, put americana e venda de opcao
+VARIETY = """asset_type,ticker,quantity,price,maturity,rate,index,nominal,coupon_months,\
+amortization,rating,strike,option_type,exercise_style,underlying,underlying_price,bid,ask
+ACAO,ABCD3,300,40,,,,,,,,,,,,,,
+ACAO,ABCD3,200,40,,,,,,,,,,,,,,
+ACAO,NOVO3,400,25,,,,,,,,,,,,,,
+FII,AUGM11,1000,6,,,,,,,,,,,,,,
+RENDA_FIXA,LFT2029,1,20544,2029-03-01,,,,,,,,,,,,,
+RENDA_FIXA,NTNF2035,10,868,2035-01-01,,,,,,,,,,,,,
+RENDA_FIXA,NTNBP2040,5,1836,2040-08-15,,,,,,,,,,,,,
+RENDA_FIXA,CDB PRE,10,1000,2029-06-15,0.14,PRE,,,,,,,,,,,
+RENDA_FIXA,CDB MAIS,10,1000,2028-06-15,0.02,CDI+,,,,,,,,,,,
+RENDA_FIXA,LCA IPCA,10,1000,2030-06-17,0.06,IPCA,,,,,,,,,,,
+DEBENTURE,CPLDA1,10,1000,2030-12-15,0.08,IPCA,1000,6,LINEAR,AA,,,,,,,
+CRA,CRA PARCELAS,10,1000,2031-05-15,1.10,CDI,1000,3,LINEAR,A,,,,,,,
+OPCAO,ABCD PUT,500,6,2027-12-17,,,,,,,44,PUT,AMERICAN,ABCD3,40,5.9,6.1
+OPCAO,ABCD CALL,-200,4,2027-12-17,,,,,,,50,CALL,EUROPEAN,ABCD3,40,3.9,4.3
+"""
+VARIETY_PRICES = {"ABCD3": 40, "NOVO3": 25, "AUGM11": 6}
 PORTFOLIOS = {
     "demo": "a carteira de exemplo, com precos DEMO",
     "public": "uma debenture e dois FIIs com dados da CVM",
+    "variety": "os casos que faltam nas outras duas",
 }
-# folga para o arredondamento: entre Windows e Linux, a maior diferenca medida foi 5e-11
+# folga para o arredondamento: entre Windows e Linux, a maior diferenca medida foi 3e-10
 TOLERANCE = 1e-8
 # o lado sem o valor: uma posicao ou um dia que entrou ou saiu do calculo
 ABSENT = "(nao existe)"
@@ -69,34 +91,39 @@ class Difference:
 
 def calculate(name: str, cache_dir: Path) -> dict:
     """Tudo o que o motor calcula para a carteira, como sai do JSON."""
-    if name == "demo":
-        portfolio = Portfolio.from_csv(StringIO(EXAMPLE.read_text(encoding="utf-8-sig")))
-        sources, adjusted = frozen_sources(cache_dir), None
-    else:
-        portfolio = Portfolio.from_csv(StringIO(PUBLIC))
-        sources, adjusted = frozen_sources(cache_dir, fictitious_prices()), False
+    text, prices, options = EXAMPLE.read_text(encoding="utf-8-sig"), None, {}
+    if name == "public":
+        text, prices, options = PUBLIC, PUBLIC_PRICES, {"csv_adjusted": False}
+    elif name == "variety":
+        text, prices = VARIETY, VARIETY_PRICES
+        options = {"csv_adjusted": False, "proxies": "NOVO3=ABCD3"}
+    portfolio = Portfolio.from_csv(StringIO(text))
+    sources = frozen_sources(cache_dir, fictitious_prices(prices) if prices else None)
     reports = {
         "var": compute_var_report(portfolio, sources, AS_OF),
         "backtest": compute_backtest(portfolio, sources, AS_OF),
         "stress": compute_stress(portfolio, sources, AS_OF),
-        "wealth": compute_wealth(
-            portfolio, sources, AS_OF, months=24, monthly=1000, csv_adjusted=adjusted
-        ),
+        "wealth": compute_wealth(portfolio, sources, AS_OF, months=24, monthly=1000, **options),
         "income": compute_income(portfolio, sources, AS_OF, months=24),
     }
     result = {key: asdict(report) for key, report in reports.items()}
     return json.loads(json.dumps(result, default=_plain, allow_nan=False))
 
 
-def fictitious_prices() -> str:
-    """Precos em CSV para os ativos de `PUBLIC` que tem codigo de bolsa, sempre os mesmos."""
+def fictitious_prices(start: dict[str, float]) -> str:
+    """Precos em CSV a partir dos valores de `start`, sempre os mesmos."""
     days = pd.bdate_range(end=AS_OF, periods=560)
-    steps = np.random.default_rng(1).normal(0, 0.01, (len(days), 3))
+    steps = np.random.default_rng(1).normal(0, 0.01, (len(days), len(start)))
     prices = pd.DataFrame(
-        [40, 160, 9] * np.exp(steps.cumsum(axis=0)),
+        list(start.values()) * np.exp(steps.cumsum(axis=0)),
         index=days.strftime("%Y-%m-%d"),
-        columns=["ABCD3", "HGLG11", "RBVA11"],
+        columns=list(start),
     )
+    if "NOVO3" in prices:
+        # estreou na bolsa em outubro de 2025
+        prices.loc[prices.index < "2025-10-01", "NOVO3"] = np.nan
+        # um buraco de 3 datas, o maior que o sistema preenche
+        prices.iloc[-100:-97, prices.columns.get_loc("NOVO3")] = np.nan
     return prices.rename_axis("date").to_csv()
 
 
