@@ -5,7 +5,8 @@ LIST = [{"id": 7, "name": "Minha", "updated_at": "x"}, {"id": 8, "name": "Outra"
 
 
 def record(**changes):
-    return {"id": 7, "name": "Minha", "csv": "salvo", "prices_csv": None, "updated_at": "x"} | changes
+    return {"id": 7, "name": "Minha", "csv": "salvo", "prices_csv": None,
+            "dividends_csv": None, "updated_at": "x"} | changes
 
 
 @pytest.fixture
@@ -123,6 +124,19 @@ def test_new_prices_can_be_added_to_a_saved_portfolio(saved):
     click(app, "Salvar alterações")
     body = {"csv": "salvo", "prices_csv": "precos", "name": "Minha"}
     assert saved.sent("portfolios/7", "PUT") == [body]
+
+
+def test_dividends_are_saved_and_opened_with_the_portfolio(saved):
+    app = upload(choose(start(), 7), b"proventos", field=2)
+    assert app.session_state["portfolio_file"]["payload"]["dividends_csv"] == "proventos"
+    saved.answers["PUT", "portfolios/7"] = record(prices_csv="precos", dividends_csv="proventos")
+    click(app, "Salvar alterações")
+    body = {"csv": "salvo", "dividends_csv": "proventos", "name": "Minha"}
+    assert saved.sent("portfolios/7", "PUT") == [body]
+    assert not app.sidebar.file_uploader[2].value
+    assert app.session_state["portfolio_file"]["payload"]["dividends_csv"] == "proventos"
+    text = "com o arquivo de preços e o de proventos."
+    assert any(text in m.value for m in app.main.markdown)
 
 
 def test_a_new_file_replaces_the_saved_one_only_after_confirming(saved):

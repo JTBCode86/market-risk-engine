@@ -50,14 +50,13 @@ def open_chosen() -> None:
 
 
 def show_opened(record: dict) -> None:
-    payload = {"csv": record["csv"]}
-    if record["prices_csv"] is not None:
-        payload["prices_csv"] = record["prices_csv"]
+    files = ("csv", "prices_csv", "dividends_csv")
+    payload = {key: record[key] for key in files if record[key] is not None}
     drop_opened()
     st.session_state["opened"] = {"id": record["id"], "name": record["name"], "payload": payload}
     st.session_state["name"] = record["name"]
     # campos novos descartam os arquivos enviados antes
-    for key in ("upload", "prices_upload"):
+    for key in ("upload", "prices_upload", "dividends_upload"):
         st.session_state[key] = st.session_state.get(key, 0) + 1
 
 
@@ -108,8 +107,10 @@ def show_storage(current: dict) -> None:
 def show_saved(opened: dict, current: dict) -> None:
     renamed = current["name"] != opened["name"]
     changed = current["payload"] != opened["payload"]
-    with_prices = ", com o arquivo de preços" if "prices_csv" in opened["payload"] else ""
-    st.markdown(f":material/bookmark: Carteira salva: **{opened['name']}**{with_prices}.")
+    names = {"prices_csv": "preços", "dividends_csv": "proventos"}
+    files = [name for key, name in names.items() if key in opened["payload"]]
+    extras = f", com o arquivo de {' e o de '.join(files)}" if files else ""
+    st.markdown(f":material/bookmark: Carteira salva: **{opened['name']}**{extras}.")
     if renamed:
         st.caption("O histórico dos limites continua com o nome antigo.")
     with st.container(horizontal=True):

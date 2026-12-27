@@ -7,7 +7,8 @@ import java.time.OffsetDateTime;
 /** Carteira gravada, com os arquivos como foram enviados. */
 @JsonNaming(SnakeCaseStrategy.class)
 public record SavedPortfolio(
-        long id, String name, String csv, String pricesCsv, OffsetDateTime updatedAt) {
+        long id, String name, String csv, String pricesCsv, String dividendsCsv,
+        OffsetDateTime updatedAt) {
 
     /** O que a lista mostra, sem os arquivos. */
     @JsonNaming(SnakeCaseStrategy.class)

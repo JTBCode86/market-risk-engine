@@ -11,7 +11,7 @@ from formatting import number
 from monitoring import TIMEZONE
 from period_forms import income_period, wealth_options
 
-PARTS = {"risk": "Risco", "wealth": "Patrimônio", "income": "Renda dos FIIs"}
+PARTS = {"risk": "Risco", "wealth": "Patrimônio", "income": "Renda"}
 FORMATS = {"pdf": "PDF", "excel": "Excel"}
 ICONS = {"pdf": ":material/picture_as_pdf:", "excel": ":material/table_view:"}
 EXTENSIONS = {"pdf": "pdf", "excel": "xlsx"}
@@ -64,7 +64,7 @@ def part_options(current: dict, parts: list[str]) -> dict:
         options = wealth_options(current)
         options["wealth_months"] = options.pop("months")
     if "income" in parts:
-        st.markdown("**Renda dos FIIs**")
+        st.markdown("**Renda**")
         options["income_months"] = income_period()
     if len(parts) > 1:
         st.caption(

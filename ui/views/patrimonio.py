@@ -29,7 +29,7 @@ def warnings(result: dict) -> None:
         st.warning(
             f"Os proventos de {', '.join(result['without_income'])} não estão no resultado, porque "
             "os preços enviados não são ajustados. O retorno real teria sido maior se eles pagaram "
-            "algum."
+            "algum. Para incluir os das ações, envie o CSV de proventos no painel lateral."
         )
 
 
@@ -67,6 +67,23 @@ def added_income(result: dict) -> None:
     )
 
 
+def dividends(result: dict) -> None:
+    added = result["dividends_added"]
+    if added:
+        names = ", ".join(item["ticker"] for item in added)
+        count = sum(item["payments"] for item in added)
+        st.info(
+            f"O resultado inclui os proventos que você informou de {names} "
+            f"({'1 pagamento' if count == 1 else f'{count} pagamentos'} no período), antes do "
+            "imposto e reinvestidos na própria ação no pregão seguinte à data com."
+        )
+    if result["dividends_in_price"]:
+        st.info(
+            f"Os proventos que você informou de {', '.join(result['dividends_in_price'])} não "
+            "foram somados aqui, porque o preço ajustado já os inclui."
+        )
+
+
 def show(result: dict) -> None:
     count = result["contributions"]
     contributions = (
@@ -81,6 +98,7 @@ def show(result: dict) -> None:
     warnings(result)
     fixed_income(result)
     added_income(result)
+    dividends(result)
     # sem os centavos: com eles, um valor de seis digitos aparece cortado no quadro
     final, saved, drop = st.columns(3)
     final.metric(
