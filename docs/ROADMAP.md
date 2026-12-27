@@ -131,7 +131,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Conferência externa da renda fixa, na documentação (docs/VALIDACAO_FASE2.md)
 - [x] Proventos das ações por CSV, no motor (dividends.py): renda, patrimônio com preços puros e relatórios
 - [x] Proventos das ações por CSV, na API e nas telas, guardados com a carteira salva (V5__saved_dividends.sql e ui/views/renda.py)
-- [ ] Proventos das ações por CSV, na documentação e na tela Sobre
+- [x] Proventos das ações por CSV, na documentação e na tela Sobre
 
 ---
 

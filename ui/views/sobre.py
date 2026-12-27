@@ -135,10 +135,19 @@ CHECKS = [
     ),
     Card(
         "Renda",
-        "Soma o que os FIIs da carteira pagaram por mês e separa a amortização, que é a devolução "
-        "de parte do dinheiro investido.",
+        "Soma o que os FIIs e as ações da carteira pagaram por mês. A amortização dos FIIs fica "
+        "separada, porque é a devolução de parte do dinheiro investido.",
         "100 cotas que pagam R$ 0,80 por mês rendem R$ 960 em um ano. Se o fundo devolve mais "
         "R$ 5 por cota, os R$ 500 não são renda.",
+        "renda",
+    ),
+    Card(
+        "Proventos das ações",
+        "Dividendos e JCP vêm de um arquivo seu, com o valor por ação. Eles entram na Renda e, se "
+        "os preços forem puros, também no Patrimônio, comprando mais ações.",
+        "500 ações que pagam R$ 0,85 rendem R$ 425. Se por isso o preço cai de R$ 40,00 para "
+        "R$ 39,15, as ações passam a valer R$ 19.575, e com os R$ 425 a soma continua em "
+        "R$ 20.000.",
         "renda",
     ),
     Card(
@@ -150,7 +159,7 @@ CHECKS = [
     ),
     Card(
         "Relatórios",
-        "Junta em um PDF ou Excel as partes que você escolher: risco, patrimônio e renda dos FIIs. "
+        "Junta em um PDF ou Excel as partes que você escolher: risco, patrimônio e renda. "
         "O arquivo é gerado em segundo plano, e a tela fica livre.",
         "para guardar o mês, peça as três partes com 2 anos de patrimônio e 1 ano de renda. Se uma "
         "delas não puder ser calculada, o motivo aparece no lugar dela, e as outras saem.",
@@ -214,7 +223,7 @@ text(
     "- Quais posições trazem mais risco, e quais protegem a carteira?\n"
     "- O risco está dentro do que eu aceito?\n"
     "- Dá para confiar nesse cálculo?\n"
-    "- Quanto a carteira teria rendido no passado, e quanto os FIIs pagaram?"
+    "- Quanto a carteira teria rendido no passado, e quanto os FIIs e as ações pagaram?"
 )
 text(
     "É um projeto de estudo, para quem quer aprender risco de mercado vendo a conta funcionar com "
@@ -253,7 +262,8 @@ text(
     "cotas dos [fundos que copiam o Ibovespa](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario), "
     "usadas no beta das ações, e a [renda dos FIIs](https://dados.cvm.gov.br/dataset/"
     "fii-doc-inf_mensal). Os dados do Tesouro e da CVM são abertos, com licença ODbL. Os preços de ações e FIIs vêm do seu "
-    "arquivo ou da sua chave da EODHD; os da carteira de exemplo são fictícios."
+    "arquivo ou da sua chave da EODHD; os da carteira de exemplo são fictícios. Os proventos das "
+    "ações só vêm do seu arquivo, porque não há fonte aberta com eles."
 )
 text(
     "O código é aberto, com licença MIT: "

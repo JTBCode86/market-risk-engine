@@ -22,27 +22,27 @@ Abra <http://localhost:8501> e clique em **Usar carteira de exemplo**, ou envie 
 - **Stress:** ganho ou perda em cada cenário e nos piores dias, no total e por classe.
 - **Backtesting:** perdas de cada dia contra o VaR da véspera, exceções, teste de Kupiec e se elas se concentram (teste de Christoffersen e maior concentração em 20 pregões).
 - **Patrimônio:** quanto a carteira de hoje teria rendido com um valor inicial e aportes mensais, a maior queda no caminho e o mesmo dinheiro na Selic. Usa ações, FIIs e renda fixa, e diz como cada título foi calculado (veja [Patrimônio com renda fixa](#patrimônio-com-renda-fixa)).
-- **Renda:** quanto os FIIs pagaram por mês, por ano e por fundo, com a amortização separada e os meses descartados.
+- **Renda:** quanto os FIIs e as ações pagaram por mês, por ano, por fundo e por ação, com a amortização separada e os meses descartados. Traz o formato do arquivo de [proventos das ações](../README.md#proventos-das-ações) e um modelo para o Excel.
 - **Comparar:** valor, VaR, CVaR e VaR por classe da carteira aberta e de outra, salva ou como estava antes da edição, com a diferença e as posições que mudaram. O cálculo não entra no histórico dos limites.
 - **Limites:** cadastro dos limites, consumo de cada um e a evolução dele (veja [Painel de monitoramento](#painel-de-monitoramento)).
-- **Relatórios:** pede um arquivo em PDF ou Excel com as partes escolhidas (risco, patrimônio e renda dos FIIs), que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
+- **Relatórios:** pede um arquivo em PDF ou Excel com as partes escolhidas (risco, patrimônio e renda), que é gerado em segundo plano, e mostra a situação de cada um; guarda, baixa e apaga (veja [Relatórios guardados no S3](#relatórios-guardados-no-s3)).
 
 As cores seguem o tema claro ou escuro do navegador. Laranja é o que piora e azul o que melhora; verde, amarelo e vermelho indicam a situação dos limites, os avisos e as perdas além do VaR.
 
 ## Carteiras salvas
 
-A API Java guarda no PostgreSQL o CSV da carteira e, se houver, o de preços, como foram enviados. Só é salvo o que você manda salvar.
+A API Java guarda no PostgreSQL o CSV da carteira e, se houver, os de preços e de proventos, como foram enviados. Só é salvo o que você manda salvar.
 
 | Pedido | O que faz |
 |---|---|
 | `GET /api/portfolios` | lista nomes e datas |
 | `GET /api/portfolios/{id}` | devolve os arquivos |
-| `POST /api/portfolios` | salva; corpo com `name`, `csv` e, se quiser, `prices_csv` |
+| `POST /api/portfolios` | salva; corpo com `name`, `csv` e, se quiser, `prices_csv` e `dividends_csv` |
 | `PUT /api/portfolios/{id}` | altera ou renomeia |
 | `DELETE /api/portfolios/{id}` | apaga |
 
 - **As posições ficam sem criptografia no banco**, no volume `pg-data` do Docker, só no seu computador.
-- O arquivo de preços salvo não se atualiza sozinho: envie um novo e clique em **Salvar alterações**.
+- Os arquivos de preços e de proventos salvos não se atualizam sozinhos: envie um novo e clique em **Salvar alterações**.
 - O histórico dos limites é separado e segue o nome: renomear ou apagar a carteira não muda o que já foi gravado.
 - `docker compose down` mantém as carteiras; `docker compose down -v` apaga tudo.
 
@@ -131,6 +131,21 @@ O que este cálculo não mostra:
 - **A diferença entre o CDI e a Selic:** nos últimos dez anos, ela foi de cerca de 0,002 ponto ao ano, ou R$ 5 para cada R$ 10.000 aplicados no começo. A conta está em [Validação da renda fixa](VALIDACAO_FASE2.md#rendimento-de-cdb-lci-e-lca).
 - **Impostos e custos**, inclusive a diferença entre o preço de compra e o de venda do Tesouro.
 
+## Proventos das ações pela API
+
+O exemplo usa preços e proventos fictícios. `DEMO3` paga duas vezes, e o preço de `DEMO3` já é ajustado:
+
+```powershell
+$proventos = "ticker,type,record_date,payment_date,amount`nDEMO3,DIVIDENDO,2026-04-20,2026-05-10,0.85`nDEMO3,JCP,2026-08-14,,0.32"
+$renda = @{ csv = "asset_type,ticker,quantity,price`nACAO,DEMO3,500,40"; months = 12; dividends_csv = $proventos } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/portfolio/income -Method Post -ContentType application/json -Body $renda | Select-Object start, end, stock_income -ExpandProperty stocks
+```
+
+- **Na renda**, os 500 papéis rendem R$ 585,00: R$ 425,00 em maio, mês do pagamento, e R$ 160,00 em agosto, mês da data com.
+- **No patrimônio**, o mesmo arquivo não muda nada, porque o preço já inclui os proventos: `DEMO3` aparece em `dividends_in_price`. Com preços puros em `prices_csv` e `csv_adjusted = "false"`, cada provento compra mais ações no pregão seguinte à data com.
+- **Erros no arquivo** voltam como 422, com o número de cada linha: data inválida, valor zerado, tipo desconhecido ou linha repetida.
+- **Provento maior que o preço da ação** no patrimônio também é recusado: costuma ser vírgula fora do lugar ou uma ação que foi agrupada.
+
 ## Relatórios em PDF e Excel
 
 `POST /api/portfolio/report/pdf` e `POST /api/portfolio/report/excel` recebem a carteira e devolvem um arquivo. Com o `$corpo` do [exemplo pela API](../README.md#usar-pela-api):
@@ -156,9 +171,9 @@ Invoke-WebRequest http://localhost:8080/api/portfolio/report/pdf -Method Post -C
 |---|---|---|
 | `risk` | posições, VaR, CVaR, custo de liquidez, backtest, stress, renda fixa, crédito e opções | `scenarios_csv` |
 | `wealth` | patrimônio com aportes contra a Selic, maior queda, evolução e a regra usada na renda fixa | `wealth_months` (de 1 a 120; sem ele, 12), `monthly` (aporte), `initial` (valor inicial), `proxies` e `csv_adjusted` |
-| `income` | renda dos FIIs por mês, por fundo e por ano, e os meses descartados | `income_months` (de 1 a 120; sem ele, 12) |
+| `income` | renda dos FIIs e proventos das ações por mês, por fundo, por ação e por ano, e os meses descartados | `income_months` (de 1 a 120; sem ele, 12) |
 
-`prices_csv` vale para o risco e o patrimônio. Quando ele traz ações ou FIIs da carteira, o patrimônio precisa de `csv_adjusted`, que diz se os preços já são ajustados por proventos.
+`prices_csv` vale para o risco e o patrimônio. Quando ele traz ações ou FIIs da carteira, o patrimônio precisa de `csv_adjusted`, que diz se os preços já são ajustados por proventos. `dividends_csv` vale para o patrimônio e a renda.
 
 - **Se uma parte não puder ser calculada**, o arquivo sai com as outras e mostra o motivo no lugar dela. Se nenhuma puder, a resposta é um erro 422.
 - **Se uma fonte de dados estiver fora do ar**, o relatório inteiro falha com erro 502, em vez de sair incompleto por um problema passageiro.

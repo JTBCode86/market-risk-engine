@@ -53,6 +53,9 @@ def test_the_examples_add_up(text):
         f"R$ 570 aparece com queda de {number((1 - 570 / 600) * 100, 0)}%",
         # 110% da taxa de cada um dos 252 dias uteis
         f"cerca de R$ {number(10_000 * (1 + (1.1 ** (1 / 252) - 1) * 1.1) ** 252, 0)}",
+        f"R$ 0,85 rendem R$ {number(500 * 0.85, 0)}",
+        f"valer R$ {number(500 * (40 - 0.85), 0)}",
+        f"soma continua em R$ {number(500 * 39.15 + 425, 0)}",
         f"consumo é {number(1200 / 1500 * 100, 0)}%",
     ):
         assert value in text, value
