@@ -125,6 +125,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Renda fixa no patrimônio, no motor (fixed_income_history.py): Tesouro pelo preço de mercado; CDB, LCI e LCA pela taxa contratada
 - [x] Renda fixa no patrimônio, na tela e no relatório: valor inicial, substitutos e a regra usada em cada título
 - [x] Renda fixa no patrimônio, na documentação e na tela Sobre
+- [x] Versão 1.3.0: relatório completo, renda fixa no patrimônio e teste de referência
 
 ---
 
