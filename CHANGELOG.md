@@ -2,7 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## Próxima versão
+## [1.3.0]
+
+O patrimônio agora inclui a renda fixa, e o relatório reúne tudo em um arquivo só.
 
 ### Relatório completo
 - O PDF e o Excel podem trazer, em um arquivo só, o risco, o patrimônio com aportes e a renda dos FIIs. As partes, os períodos e o aporte são escolhidos na tela Relatórios ou no campo `parts` da API; sem ele, o relatório traz só o risco, como antes.
@@ -96,6 +98,7 @@ Primeira versão. Projeto educacional: os resultados são estimativas, e não re
 - O calote do emissor e a falta de liquidez não entram no cálculo.
 - Preços reais de ações e FIIs dependem de um CSV seu ou da sua chave gratuita da EODHD.
 
+[1.3.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.3.0
 [1.2.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.2.0
 [1.1.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.1.0
 [1.0.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.0.0
