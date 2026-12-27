@@ -285,7 +285,7 @@ Além deles, o CI:
 - analisa a segurança do código com o CodeQL;
 - só publica as imagens depois que os testes e essa verificação passam.
 
-**Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 61 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
+**Teste de referência:** o resultado completo de três carteiras, com cerca de 19 mil valores, fica guardado no repositório. Se uma mudança alterar qualquer um deles, o teste falha e mostra o valor antigo e o novo. Para provar que ele funciona, 66 erros foram colocados de propósito no cálculo. O resultado está em [Teste de referência](docs/TESTE_DE_REFERENCIA.md).
 
 **Validação dos cálculos:** 7.699 preços de títulos públicos foram comparados com os oficiais do Tesouro Direto. A diferença mediana foi de no máximo 0,022%. O rendimento de CDB, LCI e LCA foi comparado com a Calculadora do Cidadão, do Banco Central, e o valor de mercado deles, com títulos do Tesouro que pagam o mesmo. O método e os limites estão em [Validação da renda fixa](docs/VALIDACAO_FASE2.md).
 

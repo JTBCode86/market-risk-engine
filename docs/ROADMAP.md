@@ -129,6 +129,9 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Conferência externa da renda fixa, no patrimônio: CDB, LCI e LCA contra a Calculadora do Cidadão, do Banco Central (tests/bcb_calculator.csv e validate_deposits.py)
 - [x] Conferência externa da renda fixa, no VaR: valor de mercado do CDB contra os preços oficiais do Tesouro (tests/treasury_equivalents.py e validate_deposits.py)
 - [x] Conferência externa da renda fixa, na documentação (docs/VALIDACAO_FASE2.md)
+- [x] Proventos das ações por CSV, no motor (dividends.py): renda, patrimônio com preços puros e relatórios
+- [ ] Proventos das ações por CSV, na API e nas telas, guardados com a carteira salva
+- [ ] Proventos das ações por CSV, na documentação e na tela Sobre
 
 ---
 
@@ -136,6 +139,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - Python faz o cálculo (FastAPI); Java (Spring Boot) faz API e orquestração; UI em Streamlit; AWS simulada via LocalStack.
 - Interface final em Streamlit, e não em React (#41): o foco do projeto são os cálculos de risco, e o painel de limites já existia. React exigiria refazê-lo e manter mais uma linguagem.
 - Renda fixa no patrimônio em modelo misto: preço de mercado onde ele é público (Tesouro) e taxa contratada onde não é (CDB, LCI e LCA). Tudo pela taxa contratada esconderia as quedas do Tesouro; tudo a mercado exigiria estimar o preço do CDB sem o risco do banco.
+- Proventos das ações em um arquivo próprio, com uma linha por pagamento, a data com e a do pagamento, e só o valor bruto: colunas no CSV de preços não teriam lugar para o tipo, a data com define a queda do preço e a do pagamento define o mês da renda, e a regra do imposto muda com o tempo.
 - Repositório público `JTBCode86/market-risk-engine`; acompanhamento em GitHub Projects #4 e milestones por fase.
 - Ambiente local: Python 3.13, Docker disponível; Java local é 8 (Spring Boot 3 exige 17+), então o build Java roda em container ou com JDK 17+ instalado.
 

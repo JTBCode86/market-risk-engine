@@ -183,6 +183,47 @@ def test_raw_fund_prices_reinvest_the_income_and_the_amortization():
     assert mixed.without_income == ["AAA"]
 
 
+DIVIDENDS = """ticker,type,record_date,payment_date,amount
+AAA,DIVIDENDO,2026-03-10,2026-06-10,0.5
+AAA,JCP,2026-05-08,,0.2
+AAA,JCP,2024-05-08,,3
+BBB,JCP,2026-03-10,,50
+ZZZ,JCP,2026-03-10,,50
+"""
+
+
+def test_raw_stock_prices_reinvest_the_informed_dividends():
+    flat = _prices(AAA=np.full(len(DAYS), 10.0), BBB=np.full(len(DAYS), 100.0))
+    raw = {"csv_adjusted": False, "dividends_csv": DIVIDENDS}
+    report = _compute(flat, "ACAO,AAA,60,10\n", **raw)
+    assert report.total_return == pytest.approx(1.05 * 1.02 - 1)
+    before, after = (next(d for d in report.daily if d.day == date(2026, 3, n)) for n in (10, 11))
+    assert (before.value, after.value) == pytest.approx((600, 630))
+    (added,) = report.dividends_added
+    assert (added.ticker, added.payments) == ("AAA", 2)
+    assert report.without_income == [] and report.dividends_in_price == []
+    # BBB e FII: o CSV nao vale para ele
+    assert _compute(flat, **raw).without_income == ["BBB"]
+
+
+def test_dividends_are_not_added_to_adjusted_prices():
+    prices = _random("AAA", "BBB")
+    report = _compute(prices, dividends_csv=DIVIDENDS)
+    assert report.final == _compute(prices).final
+    assert report.dividends_in_price == ["AAA"] and report.dividends_added == []
+
+
+def test_the_dividends_of_a_proxy_count_only_while_it_is_used():
+    flat = _prices(AAA=np.full(len(DAYS), 10.0), NEW=np.full(len(DAYS), 20.0))
+    flat.loc[flat.index < "2026-04-15", "NEW"] = np.nan
+    options = {"csv_adjusted": False, "dividends_csv": DIVIDENDS, "proxies": "NEW=AAA"}
+    report = _compute(flat, "ACAO,NEW,1,20\n", **options)
+    # so o provento de marco, porque em maio NEW ja tinha preco
+    assert report.total_return == pytest.approx(0.05)
+    assert [item.ticker for item in report.dividends_added] == ["AAA"]
+    assert report.without_income == ["NEW"]
+
+
 @pytest.mark.parametrize(
     ("rows", "message"),
     [

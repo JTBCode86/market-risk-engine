@@ -122,7 +122,7 @@ class CsvPriceProvider:
 
     def __init__(self, source: TextIO):
         try:
-            table = read_table(source, "date", lambda name: name != "date")
+            table = read_table(source, ("date",), lambda name: name != "date")
             table = table.dropna(how="all")
             table["date"] = pd.to_datetime(table["date"], format="%Y-%m-%d")
             self._df = table.set_index("date").sort_index().astype(float)

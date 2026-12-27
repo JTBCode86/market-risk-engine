@@ -78,6 +78,7 @@ def compute_report(
     scenarios_csv: str | None = None,
     wealth: Mapping[str, Any] | None = None,
     income_months: int = 12,
+    dividends_csv: str | None = None,
 ) -> Report:
     """`parts` e como `risk,wealth,income`, e vazio e so o risco; `wealth`, ver `compute_wealth`."""
     chosen = parse_parts(parts)
@@ -85,7 +86,9 @@ def compute_report(
     substitutes: list[str] = []
 
     def wealth_section() -> Section:
-        result = compute_wealth(portfolio, sources, end, **options)
+        result = compute_wealth(
+            portfolio, sources, end, dividends_csv=dividends_csv, **options
+        )
         substitutes.extend(p.proxy for p in result.proxies)
         return build_wealth(result)
 
@@ -93,7 +96,9 @@ def compute_report(
         RISK: lambda: _risk_section(portfolio, sources, end, scenarios_csv),
         WEALTH: wealth_section,
         INCOME: lambda: build_income(
-            compute_income(portfolio, sources, end, months=income_months)
+            compute_income(
+                portfolio, sources, end, months=income_months, dividends_csv=dividends_csv
+            )
         ),
     }
     # primeiro o periodo mais longo: assim cada ticker da EODHD gasta uma consulta, e nao duas

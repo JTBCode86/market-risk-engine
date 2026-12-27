@@ -887,6 +887,8 @@
    {"ticker": "HGLG11", "months": 24, "gaps": 1},
    {"ticker": "RBVA11", "months": 23, "gaps": 2}
   ],
+  "dividends_added": [],
+  "dividends_in_price": [],
   "at_market": [],
   "contracted": [],
   "daily": [
@@ -1424,35 +1426,35 @@
   "market_value": 2500.0,
   "income_yield": 0.18921652352268523,
   "by_month": [
-   {"month": "2024-12-01", "income": 19.999349283846662, "amortization": 0.0},
-   {"month": "2025-01-01", "income": 20.000420146983224, "amortization": 0.0},
-   {"month": "2025-02-01", "income": 20.000214743474434, "amortization": 0.0},
-   {"month": "2025-03-01", "income": 20.00098291819375, "amortization": 0.0},
-   {"month": "2025-04-01", "income": 19.999774316062997, "amortization": 0.0},
-   {"month": "2025-05-01", "income": 10.999818996602112, "amortization": 0.0},
-   {"month": "2025-06-01", "income": 20.000695179687305, "amortization": 0.0},
-   {"month": "2025-07-01", "income": 20.000409383492993, "amortization": 0.0},
-   {"month": "2025-08-01", "income": 19.99908932319046, "amortization": 0.0},
-   {"month": "2025-09-01", "income": 19.983034751562872, "amortization": 0.0},
-   {"month": "2025-10-01", "income": 19.99983379918452, "amortization": 0.0},
-   {"month": "2025-11-01", "income": 18.574360472245388, "amortization": 0.0},
-   {"month": "2025-12-01", "income": 20.00097132133677, "amortization": 0.0},
-   {"month": "2026-01-01", "income": 20.000736032323616, "amortization": 0.0},
-   {"month": "2026-02-01", "income": 20.00091354172502, "amortization": 0.0},
-   {"month": "2026-03-01", "income": 20.001888523883725, "amortization": 0.0},
-   {"month": "2026-04-01", "income": 19.732478410609907, "amortization": 0.0},
-   {"month": "2026-05-01", "income": 20.422338728801137, "amortization": 0.0},
-   {"month": "2026-06-01", "income": 20.099831201132965, "amortization": 0.0},
-   {"month": "2026-07-01", "income": 20.70071445696032, "amortization": 0.0},
-   {"month": "2026-08-01", "income": 20.695497228033815, "amortization": 0.0},
-   {"month": "2026-09-01", "income": 20.70306322659423, "amortization": 0.0},
-   {"month": "2026-10-01", "income": 20.477353667362287, "amortization": 0.0},
-   {"month": "2026-11-01", "income": 20.6475391534226, "amortization": 0.0}
+   {"month": "2024-12-01", "income": 19.999349283846662, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-01-01", "income": 20.000420146983224, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-02-01", "income": 20.000214743474434, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-03-01", "income": 20.00098291819375, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-04-01", "income": 19.999774316062997, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-05-01", "income": 10.999818996602112, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-06-01", "income": 20.000695179687305, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-07-01", "income": 20.000409383492993, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-08-01", "income": 19.99908932319046, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-09-01", "income": 19.983034751562872, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-10-01", "income": 19.99983379918452, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-11-01", "income": 18.574360472245388, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-12-01", "income": 20.00097132133677, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-01-01", "income": 20.000736032323616, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-02-01", "income": 20.00091354172502, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-03-01", "income": 20.001888523883725, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-04-01", "income": 19.732478410609907, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-05-01", "income": 20.422338728801137, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-06-01", "income": 20.099831201132965, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-07-01", "income": 20.70071445696032, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-08-01", "income": 20.695497228033815, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-09-01", "income": 20.70306322659423, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-10-01", "income": 20.477353667362287, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-11-01", "income": 20.6475391534226, "amortization": 0.0, "stock_income": 0.0}
   ],
   "by_year": [
-   {"month": "2024-01-01", "income": 19.999349283846662, "amortization": 0.0},
-   {"month": "2025-01-01", "income": 229.55960535201683, "amortization": 0.0},
-   {"month": "2026-01-01", "income": 223.48235417084962, "amortization": 0.0}
+   {"month": "2024-01-01", "income": 19.999349283846662, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-01-01", "income": 229.55960535201683, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-01-01", "income": 223.48235417084962, "amortization": 0.0, "stock_income": 0.0}
   ],
   "funds": [
    {"ticker": "HGLG11", "name": "PÁTRIA LOG - FUNDO DE INVESTIMENTO IMOBILIÁRIO", "quantity": 10.0, "market_value": 1600.0, "income": 265.54347708772195, "amortization": 0.0, "income_per_unit": 26.554347708772198, "income_yield": 0.16596467317982622, "paid_months": 24},
@@ -1463,6 +1465,10 @@
   ],
   "not_found": [],
   "demo": [],
-  "excluded": ["ABCD3", "CPLDA1"]
+  "excluded": ["CPLDA1"],
+  "stock_income": 0,
+  "stocks": [],
+  "without_dividends": ["ABCD3"],
+  "unused_dividends": []
  }
 }

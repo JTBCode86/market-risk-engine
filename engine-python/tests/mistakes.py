@@ -173,4 +173,15 @@ MISTAKES = (
     Mistake("Renda", "media do ano em aberto como ano inteiro", "income.py",
             "date(year, 1, 1),\n            sum(m.income for m in items),",
             "date(year, 1, 1),\n            sum(m.income for m in items) / len(items) * 12,"),
+    # proventos das acoes
+    Mistake("Patrimonio", "provento somado na data com, e nao no pregao seguinte", "dividends.py",
+            'side="right"', 'side="left"'),
+    Mistake("Patrimonio", "proventos somados ao preco que ja os inclui", "wealth.py",
+            "[t for t in unadjusted if t in by_stock]", "list(by_stock)"),
+    Mistake("Renda", "provento sem a quantidade de acoes", "income.py",
+            "stock_quantity[ticker] * item.amount", "item.amount"),
+    Mistake("Renda", "provento no mes da data com, e nao no do pagamento", "dividends.py",
+            "self.payment_date or self.record_date", "self.record_date"),
+    Mistake("Renda", "dividendos contados como JCP", "income.py",
+            'if item.kind == "JCP"', "if item.kind"),
 )

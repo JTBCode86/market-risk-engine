@@ -6,7 +6,7 @@ O do Excel usa ponto e virgula entre as colunas, virgula nos decimais e datas DD
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from io import StringIO
 from typing import TextIO
 
@@ -32,7 +32,7 @@ class AmbiguousNumberError(ValueError):
 
 
 def read_table(
-    source: TextIO, date_column: str, is_number: Callable[[str], bool]
+    source: TextIO, date_columns: Collection[str], is_number: Callable[[str], bool]
 ) -> pd.DataFrame:
     """A tabela, com os nomes das colunas sem espacos nas pontas.
 
@@ -53,7 +53,7 @@ def read_table(
     ambiguous = []
     for name in table.columns:
         key = name.lower()
-        if key == date_column:
+        if key in date_columns:
             table[name] = table[name].map(_date, na_action="ignore")
         elif is_number(key):
             for line, value in enumerate(table[name], start=2):

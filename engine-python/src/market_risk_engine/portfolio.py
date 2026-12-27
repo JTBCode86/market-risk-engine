@@ -172,7 +172,7 @@ class Portfolio(BaseModel):
     @classmethod
     def from_csv(cls, source: TextIO) -> Portfolio:
         try:
-            table = read_table(source, "maturity", NUMBER_COLUMNS.__contains__)
+            table = read_table(source, ("maturity",), NUMBER_COLUMNS.__contains__)
         except AmbiguousNumberError as exc:
             raise PortfolioValidationError(exc.cells) from exc
         except (pd.errors.EmptyDataError, pd.errors.ParserError) as exc:

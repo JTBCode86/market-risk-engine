@@ -53,7 +53,8 @@ def test_income_is_the_units_of_today_times_what_each_paid():
     assert (second.income_per_unit, second.income_yield) == (12, pytest.approx(48 / 200))
     assert [(y.month.year, y.income) for y in report.by_year] == [(2025, 34), (2026, 34 * 11)]
     assert sum(m.income for m in report.by_month) == report.income and len(report.by_month) == 12
-    assert report.excluded == ["CCCC3"] and not (report.demo or report.not_found)
+    assert report.without_dividends == ["CCCC3"] and report.excluded == []
+    assert not (report.demo or report.not_found or report.stocks)
 
 
 def test_waits_for_the_month_that_every_fund_has_published():
@@ -85,9 +86,53 @@ def test_demo_funds_have_the_same_invented_income_every_time():
     assert _compute("FII,DEMO11,10,100\n", months=24) == report
 
 
+DIVIDENDS = """ticker,type,record_date,payment_date,amount
+CCCC3,DIVIDENDO,2026-02-10,2026-03-10,0.5
+CCCC3,JCP,2026-03-20,,0.25
+CCCC3,JCP,2025-11-28,2025-12-15,1
+CCCC3,JCP,2025-10-10,2025-11-15,100
+CCCC3,JCP,2026-11-20,2026-12-15,100
+XXXX4,JCP,2026-03-20,,9
+AAAA11,JCP,2026-03-20,,9
+"""
+
+
+def test_dividends_are_the_shares_of_today_times_what_was_informed():
+    rows = "ACAO,CCCC3,10,20\nFII,AAAA11,1,100\nACAO,CCCC3,30,20\nACAO,DDDD3,1,1\n"
+    report = _compute(rows, dividends_csv=DIVIDENDS)
+    (stock,) = report.stocks
+    # o mes e o do pagamento; de dezembro de 2025 a novembro de 2026, entram tres
+    assert (stock.quantity, stock.income_per_unit, stock.income) == (40, 1.75, 70)
+    assert (stock.jcp, stock.payments, stock.without_payment_date) == (50, 3, 1)
+    assert stock.income_yield == pytest.approx(70 / 800)
+    paid = {m.month: m.stock_income for m in report.by_month if m.stock_income}
+    assert paid == {date(2025, 12, 1): 40, date(2026, 3, 1): 30}
+    assert [y.stock_income for y in report.by_year] == [40, 30]
+    # os FIIs continuam a parte, com a renda da CVM
+    assert (report.income, report.stock_income) == (12, 70)
+    assert report.without_dividends == ["DDDD3"]
+    assert report.unused_dividends == ["XXXX4", "AAAA11"]
+
+
+def test_stocks_alone_also_have_income():
+    report = _compute("ACAO,CCCC3,20,1\nACAO,CCCC3,-10,2\n", dividends_csv=DIVIDENDS)
+    assert (report.end, report.funds, report.income) == (date(2026, 11, 1), [], 0)
+    assert report.stock_income == 17.5 and report.stocks[0].income_yield is None
+
+
+def test_demo_stocks_pay_invented_dividends_unless_informed():
+    report = _compute("ACAO,DEMO3,10,40\n", months=24)
+    assert report.demo == ["DEMO3"] and report.stocks[0].payments == 8
+    assert 10 * 8 * 0.3 <= report.stock_income <= 10 * 8 * 0.6
+    informed = _compute("ACAO,DEMO3,1,40\n", dividends_csv=DIVIDENDS.replace("CCCC3", "DEMO3"))
+    assert informed.demo == [] and informed.stock_income == 1.75
+
+
 def test_portfolios_without_funds_or_value():
-    with pytest.raises(ValueError, match="nao tem FIIs"):
+    with pytest.raises(ValueError, match="nao tem FIIs, e nenhum provento"):
         _compute("ACAO,AAAA3,1,1\n")
+    with pytest.raises(ValueError, match="nao tem FIIs nem acoes"):
+        compute_income(Portfolio(positions=[]), None, END)
     report = _compute("FII,AAAA11,1,10\nFII,AAAA11,-1,10\n")
     assert (report.income, report.income_yield, report.funds[0].income_yield) == (0, None, None)
 
@@ -100,5 +145,10 @@ def test_endpoint():
         body = client.post("/portfolio/income", json=payload).json()
         assert (body["months"], body["income"], len(body["by_month"])) == (6, 60, 6)
         assert client.post("/portfolio/income", json=payload | {"months": 0}).status_code == 422
+        stock = {"csv": HEADER + "ACAO,CCCC3,10,1\n", "months": "120"}
+        body = client.post("/portfolio/income", json=stock | {"dividends_csv": DIVIDENDS}).json()
+        assert body["stocks"][0]["ticker"] == "CCCC3" and body["stock_income"] > 0
+        bad = client.post("/portfolio/income", json=stock | {"dividends_csv": "x\n1\n"})
+        assert bad.status_code == 422 and "CSV de proventos" in bad.json()["detail"]
     finally:
         app.dependency_overrides.clear()

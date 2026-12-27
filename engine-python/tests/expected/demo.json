@@ -1007,6 +1007,8 @@
   "proxies": [],
   "without_income": [],
   "income_added": [],
+  "dividends_added": [],
+  "dividends_in_price": ["DEMO3"],
   "at_market": ["LTN2031", "NTNB2035"],
   "contracted": ["CDB DEMO"],
   "daily": [
@@ -1519,42 +1521,49 @@
   "market_value": 20000.0,
   "income_yield": 0.1923,
   "by_month": [
-   {"month": "2024-12-01", "income": 178.0, "amortization": 0.0},
-   {"month": "2025-01-01", "income": 176.0, "amortization": 0.0},
-   {"month": "2025-02-01", "income": 152.0, "amortization": 0.0},
-   {"month": "2025-03-01", "income": 150.0, "amortization": 0.0},
-   {"month": "2025-04-01", "income": 180.0, "amortization": 0.0},
-   {"month": "2025-05-01", "income": 178.0, "amortization": 0.0},
-   {"month": "2025-06-01", "income": 180.0, "amortization": 100.0},
-   {"month": "2025-07-01", "income": 160.0, "amortization": 0.0},
-   {"month": "2025-08-01", "income": 166.0, "amortization": 0.0},
-   {"month": "2025-09-01", "income": 142.0, "amortization": 0.0},
-   {"month": "2025-10-01", "income": 152.0, "amortization": 0.0},
-   {"month": "2025-11-01", "income": 140.0, "amortization": 0.0},
-   {"month": "2025-12-01", "income": 158.0, "amortization": 0.0},
-   {"month": "2026-01-01", "income": 150.0, "amortization": 0.0},
-   {"month": "2026-02-01", "income": 148.0, "amortization": 0.0},
-   {"month": "2026-03-01", "income": 150.0, "amortization": 0.0},
-   {"month": "2026-04-01", "income": 166.0, "amortization": 0.0},
-   {"month": "2026-05-01", "income": 162.0, "amortization": 0.0},
-   {"month": "2026-06-01", "income": 164.0, "amortization": 100.0},
-   {"month": "2026-07-01", "income": 150.0, "amortization": 0.0},
-   {"month": "2026-08-01", "income": 150.0, "amortization": 0.0},
-   {"month": "2026-09-01", "income": 158.0, "amortization": 0.0},
-   {"month": "2026-10-01", "income": 156.0, "amortization": 0.0},
-   {"month": "2026-11-01", "income": 180.0, "amortization": 0.0}
+   {"month": "2024-12-01", "income": 178.0, "amortization": 0.0, "stock_income": 138.0},
+   {"month": "2025-01-01", "income": 176.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-02-01", "income": 152.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-03-01", "income": 150.0, "amortization": 0.0, "stock_income": 114.0},
+   {"month": "2025-04-01", "income": 180.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-05-01", "income": 178.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-06-01", "income": 180.0, "amortization": 100.0, "stock_income": 117.0},
+   {"month": "2025-07-01", "income": 160.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-08-01", "income": 166.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-09-01", "income": 142.0, "amortization": 0.0, "stock_income": 165.0},
+   {"month": "2025-10-01", "income": 152.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-11-01", "income": 140.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2025-12-01", "income": 158.0, "amortization": 0.0, "stock_income": 367.0},
+   {"month": "2026-01-01", "income": 150.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-02-01", "income": 148.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-03-01", "income": 150.0, "amortization": 0.0, "stock_income": 180.0},
+   {"month": "2026-04-01", "income": 166.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-05-01", "income": 162.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-06-01", "income": 164.0, "amortization": 100.0, "stock_income": 308.0},
+   {"month": "2026-07-01", "income": 150.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-08-01", "income": 150.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-09-01", "income": 158.0, "amortization": 0.0, "stock_income": 129.0},
+   {"month": "2026-10-01", "income": 156.0, "amortization": 0.0, "stock_income": 0.0},
+   {"month": "2026-11-01", "income": 180.0, "amortization": 0.0, "stock_income": 0.0}
   ],
   "by_year": [
-   {"month": "2024-01-01", "income": 178.0, "amortization": 0.0},
-   {"month": "2025-01-01", "income": 1934.0, "amortization": 100.0},
-   {"month": "2026-01-01", "income": 1734.0, "amortization": 100.0}
+   {"month": "2024-01-01", "income": 178.0, "amortization": 0.0, "stock_income": 138.0},
+   {"month": "2025-01-01", "income": 1934.0, "amortization": 100.0, "stock_income": 763.0},
+   {"month": "2026-01-01", "income": 1734.0, "amortization": 100.0, "stock_income": 617.0}
   ],
   "funds": [
    {"ticker": "DEMO11", "name": "Fundo fictício", "quantity": 200.0, "market_value": 20000.0, "income": 3846.0, "amortization": 200.0, "income_per_unit": 19.23, "income_yield": 0.1923, "paid_months": 24}
   ],
   "discarded": [],
   "not_found": [],
-  "demo": ["DEMO11"],
-  "excluded": ["DEMO3", "DEMO4", "LTN2031", "NTNB2035", "CDB DEMO", "CRI DEMO", "DEMO CALL", "DEMO PUT"]
+  "demo": ["DEMO11", "DEMO4"],
+  "excluded": ["LTN2031", "NTNB2035", "CDB DEMO", "CRI DEMO", "DEMO CALL", "DEMO PUT"],
+  "stock_income": 1518.0,
+  "stocks": [
+   {"ticker": "DEMO3", "quantity": 500.0, "market_value": 20000.0, "income": 450.0, "jcp": 200.0, "income_per_unit": 0.9, "income_yield": 0.0225, "payments": 2, "without_payment_date": 0},
+   {"ticker": "DEMO4", "quantity": 300.0, "market_value": 7500.0, "income": 1068.0, "jcp": 480.0, "income_per_unit": 3.56, "income_yield": 0.1424, "payments": 8, "without_payment_date": 0}
+  ],
+  "without_dividends": [],
+  "unused_dividends": []
  }
 }

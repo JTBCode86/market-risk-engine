@@ -26,7 +26,7 @@ def test_the_example_portfolio_is_calculated_without_the_internet(tmp_path):
     wealth = compute_wealth(portfolio, sources, AS_OF, months=24, monthly=1000)
     assert (var.end, backtest.end, wealth.end) == (AS_OF, AS_OF, AS_OF)
     assert compute_stress(portfolio, sources, AS_OF).scenarios
-    assert compute_income(portfolio, sources, AS_OF).demo == ["DEMO11"]
+    assert compute_income(portfolio, sources, AS_OF).demo == ["DEMO11", "DEMO3", "DEMO4"]
 
 
 def test_real_codes_use_the_public_data(tmp_path):

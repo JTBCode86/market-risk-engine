@@ -134,8 +134,9 @@ def test_a_part_that_fails_leaves_its_reason(report):
     assert "Não calculado" in _book(content)["Patrimônio"]["A2"].value
     assert "VaR e CVaR" in _tables(content) and "Renda por mês" in _tables(content)
 
-    only_stocks = _tables(report(HEADER + STOCK, parts="risk,income"))
-    assert "a carteira nao tem FIIs" in only_stocks["Renda"].note
+    bond = "asset_type,ticker,quantity,price,maturity\nRENDA_FIXA,LTN2031,1,600,2031-01-01\n"
+    without_income = _tables(report(bond, parts="risk,income"))
+    assert "a carteira nao tem FIIs nem acoes" in without_income["Renda"].note
 
     bad = _tables(report(parts=ALL, scenarios_csv="name,x\na,1\n"))
     assert "Não calculado" in bad["Risco de mercado"].note and "Evolução" in bad
@@ -194,8 +195,55 @@ def test_notes_say_what_is_different_from_the_whole_portfolio(report):
     stocks = _tables(report(HEADER + STOCK, parts="wealth"))["Patrimônio"].note
     assert "Tesouro" not in stocks and "taxa contratada" not in stocks
     note = _tables(demo)["Renda por mês"].note
-    assert "Renda fictícia, só para demonstração: DEMO11." in note and "CVM" not in note
+    assert "Renda fictícia, só para demonstração: DEMO11, DEMO3." in note and "CVM" not in note
     assert "Renda dos FIIs em 1 mês (R$)" in _text(demo)
+
+
+DIVIDENDS = """ticker,type,record_date,payment_date,amount
+ABCD3,DIVIDENDO,2026-04-20,2026-05-10,0.85
+ABCD3,JCP,2026-08-14,,0.32
+ZZZZ3,JCP,2026-08-14,,0.32
+"""
+
+
+def test_informed_dividends_are_in_both_parts_and_both_files(report):
+    options = {"csv_adjusted": False}
+    content = report(
+        PUBLIC, PUBLIC_PRICES, parts="wealth,income", wealth=options, dividends_csv=DIVIDENDS
+    )
+    tables = _tables(content)
+    assert "Os proventos informados de ABCD3 foram reinvestidos" in tables["Patrimônio"].note
+    assert "Os proventos de ABCD3" not in tables["Patrimônio"].note
+    month = tables["Renda por mês"]
+    assert "não serem de ações da carteira: ZZZZ3." in month.note
+    assert [c.label for c in month.columns] == [
+        "Mês", "Renda dos FIIs (R$)", "Amortização (R$)", "Proventos das ações (R$)",
+    ]  # fmt: skip
+    (stock,) = tables["Renda por ação"].rows
+    assert stock == ("ABCD3", 500, *map(pytest.approx, (1.17, 585, 160, 585 / 20000)), 2)
+    assert "no mês da data com: 1." in tables["Renda por ação"].note
+    headline = {label: value for label, value, _ in content.sections[1].headline}
+    assert headline["Proventos das ações em 12 meses (R$)"] == pytest.approx(585)
+    total = headline["Renda dos FIIs em 12 meses (R$)"] + 585
+    assert headline["Renda média por mês (R$)"] == pytest.approx(total / 12)
+    assert "Proventos das ações" in _text(content)
+    assert _rows(_book(content), "Renda por ação")[0][3] == pytest.approx(585)
+
+    adjusted = report(
+        PUBLIC, PUBLIC_PRICES, parts="wealth", wealth={"csv_adjusted": True},
+        dividends_csv=DIVIDENDS,
+    )  # fmt: skip
+    assert "porque o preço ajustado já os inclui" in _tables(adjusted)["Patrimônio"].note
+
+
+def test_income_only_from_stocks_has_no_fund_columns(report):
+    content = report(HEADER + STOCK, parts="income")
+    tables = _tables(content)
+    assert [c.label for c in tables["Renda por ano"].columns] == ["Ano", "Proventos das ações (R$)"]
+    assert "Renda por fundo" not in tables and "amortização" not in tables["Renda por mês"].note
+    assert "Renda dos FIIs" not in _text(content)
+    missing = _tables(report(DEMO + "ACAO,ABCD3,1,1\n", parts="income"))["Renda por mês"].note
+    assert "Ações sem proventos informados: ABCD3." in missing
 
 
 def test_funds_without_data_are_named(report):
@@ -251,7 +299,7 @@ def test_endpoint_accepts_text_values_as_the_java_api_sends(tmp_path, monkeypatc
     app.dependency_overrides[get_sources] = lambda: frozen_sources(tmp_path)
     payload = {
         "csv": DEMO, "parts": "wealth,income", "wealth_months": "24", "monthly": "1000.5",
-        "initial": "5000", "csv_adjusted": "false", "income_months": "6",
+        "initial": "5000", "csv_adjusted": "false", "income_months": "6", "dividends_csv": DIVIDENDS.replace("ABCD3", "DEMO3"),
     }  # fmt: skip
     try:
         client = TestClient(app)
@@ -270,6 +318,7 @@ def test_endpoint_accepts_text_values_as_the_java_api_sends(tmp_path, monkeypatc
     evolution = _rows(book, "Evolução")
     assert evolution[0][1] == pytest.approx(5000)
     assert evolution[-1][2] == pytest.approx(5000 + 24 * 1000.5)
+    assert _rows(book, "Renda por ação")[0][2] == pytest.approx(0.32)
     assert len(_rows(book, "Renda por mês")) == 6 and "VaR e CVaR" not in book.sheetnames
 
 
