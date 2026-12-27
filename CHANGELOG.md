@@ -2,11 +2,30 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## Próxima versão
-- Tela Renda: quanto os FIIs pagaram, com a amortização separada, pelos dados da CVM (`POST /api/portfolio/income`). Com preços puros, essa renda também entra no patrimônio.
-- Tela Patrimônio: quanto a carteira teria rendido com aportes mensais, a maior queda e o mesmo dinheiro na Selic (`POST /api/portfolio/wealth`).
-- Backtesting: teste de Christoffersen, que diz se as exceções vêm em dias seguidos, e o trecho de 20 pregões com mais exceções.
+## [1.2.0]
+
+O sistema agora também olha para trás: quanto a carteira teria rendido e quanto os FIIs pagaram.
+
+### Patrimônio
+- Tela nova e `POST /api/portfolio/wealth`: a carteira de hoje no passado, com valor inicial e aportes mensais, contra o mesmo dinheiro na Selic.
+- Rendimento e maior queda sem o efeito dos aportes.
+- Substituto para um ativo novo demais, com aviso de até quando ele foi usado.
+- Nos preços enviados em CSV, a pessoa informa se já são ajustados por proventos.
+
+### Renda dos FIIs
+- Tela nova e `POST /api/portfolio/income`: quanto os FIIs pagaram por mês, por ano e por fundo, pelo informe mensal da CVM.
+- A amortização fica separada da renda, e os meses com valores sem sentido ficam fora da soma e são listados.
+- Com preços puros, a renda e a amortização também entram no patrimônio.
+
+### Backtesting e relatórios
+- Teste de Christoffersen, que diz se as exceções vêm em dias seguidos, e o trecho de 20 pregões com mais exceções.
 - Relatório em PDF com o logotipo e o nome do sistema no topo.
+
+### Limites conhecidos
+- O patrimônio só usa ações e FIIs comprados, e não desconta custos nem impostos.
+- Os proventos das ações não aparecem na renda, por falta de uma fonte aberta.
+- A renda depende do que cada fundo informa à CVM. Um pagamento acima de 10% em um mês é descartado.
+- As telas Patrimônio e Renda ainda não aparecem nos relatórios em PDF e Excel.
 
 ## [1.1.0]
 
@@ -51,5 +70,6 @@ Primeira versão. Projeto educacional: os resultados são estimativas, e não re
 - O calote do emissor e a falta de liquidez não entram no cálculo.
 - Preços reais de ações e FIIs dependem de um CSV seu ou da sua chave gratuita da EODHD.
 
+[1.2.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.2.0
 [1.1.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.1.0
 [1.0.0]: https://github.com/JTBCode86/market-risk-engine/releases/tag/v1.0.0
