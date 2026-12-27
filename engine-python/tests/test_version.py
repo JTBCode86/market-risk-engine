@@ -11,8 +11,8 @@ def _found(file: str, pattern: str) -> list[str]:
 
 
 def test_every_file_has_the_same_version():
-    # o selo e fixo: o que consulta o release demora, e o GitHub desiste de mostra-lo
-    assert _found("README.md", r"badge/vers%C3%A3o-([\d.]+)-") == [__version__]
+    # os selos ficam no repositorio: os de fora somem quando o servico deles demora
+    assert _found("docs/img/selos/versao.svg", r">([\d.]+)</text>") == [__version__]
     assert _found("README.md", r'MRE_VERSION = "([\d.]+)"') == [__version__]
     assert __version__ in _found("api-java/pom.xml", r"\n  <version>([\d.]+)</version>")
     assert _found("CHANGELOG.md", r"\n## \[([\d.]+)\]")[0] == __version__

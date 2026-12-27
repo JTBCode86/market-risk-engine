@@ -18,7 +18,7 @@ A branch `main` é protegida. Nenhuma alteração vai direto para ela.
 - Histórico linear e conversas resolvidas.
 
 ## Publicar uma versão
-1. Em um PR, troque o número em `engine-python/src/market_risk_engine/__init__.py` e `api-java/pom.xml`, no selo de versão e no `MRE_VERSION` do `README.md`, e descreva a versão no `CHANGELOG.md`. Um teste confere se os números são iguais.
+1. Em um PR, troque o número em `engine-python/src/market_risk_engine/__init__.py` e `api-java/pom.xml`, no selo `docs/img/selos/versao.svg` e no `MRE_VERSION` do `README.md`, e descreva a versão no `CHANGELOG.md`. Um teste confere se os números são iguais.
 2. Depois do merge, espere o CI da `main` publicar as imagens.
 3. Crie o release no GitHub com a tag `v` mais o número, como `v1.0.0`. O workflow `Release` dá esse número às imagens já testadas; se algo não bater, ele falha e diz o motivo.
 
