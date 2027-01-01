@@ -217,7 +217,7 @@ Com `-v` no fim, o último comando apaga também os dados salvos.
 Os comandos usam a versão mais recente da `main`. Para ficar em uma [versão publicada](https://github.com/JTBCode86/market-risk-engine/releases), informe o número antes do passo 2, na mesma janela:
 
 ```powershell
-$env:MRE_VERSION = "1.4.0"
+$env:MRE_VERSION = "1.4.1"
 ```
 
 O que cada uma traz está no [CHANGELOG](CHANGELOG.md).
