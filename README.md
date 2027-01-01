@@ -5,7 +5,7 @@
 [![Cobertura mínima: 95%](docs/img/selos/cobertura.svg)](#testes)
 [![Versão](docs/img/selos/versao.svg)](https://github.com/JTBCode86/market-risk-engine/releases)
 [![Licença: MIT](docs/img/selos/licenca.svg)](LICENSE)
-![Python 3.12](docs/img/selos/python.svg)
+![Python 3.15](docs/img/selos/python.svg)
 ![Java 21](docs/img/selos/java.svg)
 ![Spring Boot 3.3](docs/img/selos/spring-boot.svg)
 
@@ -256,7 +256,7 @@ flowchart LR
 
 | Área | Tecnologias |
 |---|---|
-| Cálculo | Python 3.12, NumPy, pandas, SciPy, FastAPI |
+| Cálculo | Python 3.15, NumPy, pandas, SciPy, FastAPI |
 | Relatórios | ReportLab (PDF), openpyxl (Excel) |
 | API | Java 21, Spring Boot 3.3, Flyway, AWS SDK |
 | Interface | Streamlit, Altair |

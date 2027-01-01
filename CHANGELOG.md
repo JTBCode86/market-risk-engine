@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Próxima versão
+
+### Manutenção
+- O cálculo e a interface passam a rodar no Python 3.15, nas imagens e nos testes do GitHub. Antes era o 3.12. Os resultados dos cálculos não mudaram.
+- A medição da cobertura dos testes em Java (JaCoCo) foi atualizada.
+
 ## [1.4.0]
 
 A renda agora inclui as ações, e a renda fixa foi comparada com fontes oficiais.
