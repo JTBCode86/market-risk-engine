@@ -133,6 +133,7 @@ Legenda: `[x]` feito, `[ ]` pendente. Código: `engine-python/` (cálculo), `api
 - [x] Proventos das ações por CSV, na API e nas telas, guardados com a carteira salva (V5__saved_dividends.sql e ui/views/renda.py)
 - [x] Proventos das ações por CSV, na documentação e na tela Sobre
 - [x] Versão 1.4.0: proventos das ações e conferência externa da renda fixa
+- [x] Versão 1.4.1: Python 3.15 nas imagens e nos testes
 
 ---
 

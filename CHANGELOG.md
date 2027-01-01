@@ -2,7 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## Próxima versão
+## [1.4.1]
+
+Versão de manutenção: troca a versão do Python, sem mudar telas nem cálculos.
 
 ### Manutenção
 - O cálculo e a interface passam a rodar no Python 3.15, nas imagens e nos testes do GitHub. Antes era o 3.12. Os resultados dos cálculos não mudaram.
